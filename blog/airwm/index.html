@@ -109,7 +109,7 @@
     <h1>Two Roles in a World Model</h1>
     <p class="subtitle">AIR's two roles carry over from puzzles to a recurrent world model</p>
     <p class="meta"><strong>Jucheng Shen</strong></p>
-    <p class="meta venue">Work in progress | Last updated Nov 28, 2026 | follow-up to <a href="../air/">One Model, Two Roles</a> (AIR)</p>
+    <p class="meta venue">Work in progress | Last updated Nov 29, 2026 | follow-up to <a href="../air/">One Model, Two Roles</a> (AIR)</p>
 
 
     <div class="summary">
@@ -434,23 +434,23 @@
     </details>
 
     <h3>6. A first downstream test is positive</h3>
-    <p><strong>A policy trained only inside the model about doubles its return in the real environment, with every kind of model; the test does not yet tell the models apart.</strong> Following <a href="https://danijar.com/project/dreamer4/" target="_blank" rel="noopener noreferrer">Dreamer&nbsp;4</a>, a policy is cloned from the dataset's actions, then trained by reinforcement learning on frames the frozen world model imagines. With air, the mean return on six tasks rises from 105 to 240, of a possible 1000. The dataset's episodes average 398, so this is an improvement on a weak start, not a strong controller.</p>
+    <p><strong>A policy trained only inside the model about doubles its return in the real environment, with every kind of model. air, hrm_half and the GRU end at the same level; the one-state model ends lower.</strong> Following <a href="https://danijar.com/project/dreamer4/" target="_blank" rel="noopener noreferrer">Dreamer&nbsp;4</a>, a policy is cloned from the dataset's actions, then trained by reinforcement learning on frames the frozen world model imagines. With air, the mean return on six tasks rises from 106 to 236, of a possible 1000. The dataset's episodes average 398, so this is an improvement on a weak start, not a strong controller.</p>
     <div class="table-wrap">
       <table>
         <thead>
           <tr><th>World model (13.6M)</th><th class="num">cloned</th><th class="num">trained inside</th><th class="num">gain</th></tr>
         </thead>
         <tbody>
-          <tr class="strong"><td>air</td><td class="num">105</td><td class="num">240</td><td class="num">+135</td></tr>
+          <tr class="strong"><td>air</td><td class="num">106</td><td class="num">236</td><td class="num">+131</td></tr>
           <tr><td>hrm_half</td><td class="num">119</td><td class="num">250</td><td class="num">+131</td></tr>
-          <tr><td>GRU</td><td class="num">136</td><td class="num">253</td><td class="num">+117</td></tr>
-          <tr><td>Transformer</td><td class="num">105</td><td class="num">213</td><td class="num">+107</td></tr>
-          <tr><td>air's network with one state</td><td class="num">101</td><td class="num">183</td><td class="num">+81</td></tr>
+          <tr><td>GRU</td><td class="num">130</td><td class="num">243</td><td class="num">+113</td></tr>
+          <tr><td>Transformer</td><td class="num">107</td><td class="num">213</td><td class="num">+106</td></tr>
+          <tr><td>air's network with one state</td><td class="num">101</td><td class="num">177</td><td class="num">+76</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="table-note">Mean return per episode over six tasks in the real environment, before and after training inside the world model.</p>
-    <p>Between air, hrm_half, the GRU and the Transformer, the differences are within the spread between training runs.</p>
+    <p class="table-note">Mean return per episode over six tasks in the real environment, before and after training inside the world model. Three world-model seeds per row.</p>
+    <p>air, hrm_half and the GRU cannot be told apart: after training, their seeds span 221 to 270. The one-state model is below all of them on every seed (165 to 200), and the Transformer lies in between (193 to 232).</p>
     <details class="more fold">
       <summary>Details and numbers</summary>
       <p><strong>The procedure follows the three phases of Dreamer&nbsp;4.</strong> Everything above measures how well a model predicts frames. A world model is for training a policy, so we follow the three phases of <a href="https://danijar.com/project/dreamer4/" target="_blank" rel="noopener noreferrer">Dreamer&nbsp;4</a>, with the world model as it stands as phase one. In phase two a policy head is cloned from the dataset's actions and a reward head is trained, both on the frozen model's states. In phase three the policy acts inside the model: from 8 real frames it imagines 15 steps, the reward head scores them, and the policy is updated by reinforcement learning (PMPO, with a value head). No environment is used in training. Then both policies play in DeepMind Control from pixels: each real frame is tokenized and given to the model, and the policy reads the model's state.</p>
@@ -460,30 +460,30 @@
           <tr><th>Return, air</th><th class="num">random</th><th class="num">cloned</th><th class="num">trained inside</th><th class="num">data</th></tr>
         </thead>
         <tbody>
-          <tr><td>cheetah-run</td><td class="num">7</td><td class="num">35</td><td class="num">85</td><td class="num">217</td></tr>
-          <tr><td>walker-walk</td><td class="num">40</td><td class="num">67</td><td class="num">139</td><td class="num">336</td></tr>
-          <tr><td>cartpole-swingup</td><td class="num">38</td><td class="num">176</td><td class="num">224</td><td class="num">403</td></tr>
-          <tr><td>cup-catch</td><td class="num">52</td><td class="num">159</td><td class="num">489</td><td class="num">574</td></tr>
-          <tr><td>reacher-easy</td><td class="num">42</td><td class="num">185</td><td class="num">458</td><td class="num">710</td></tr>
-          <tr><td>pendulum-swingup</td><td class="num">1</td><td class="num">8</td><td class="num">46</td><td class="num">151</td></tr>
-          <tr class="strong"><td>mean of six tasks</td><td class="num">30</td><td class="num">105</td><td class="num">240</td><td class="num">398</td></tr>
+          <tr><td>cheetah-run</td><td class="num">7</td><td class="num">35</td><td class="num">82</td><td class="num">217</td></tr>
+          <tr><td>walker-walk</td><td class="num">40</td><td class="num">64</td><td class="num">134</td><td class="num">336</td></tr>
+          <tr><td>cartpole-swingup</td><td class="num">38</td><td class="num">166</td><td class="num">224</td><td class="num">403</td></tr>
+          <tr><td>cup-catch</td><td class="num">52</td><td class="num">179</td><td class="num">519</td><td class="num">574</td></tr>
+          <tr><td>reacher-easy</td><td class="num">42</td><td class="num">184</td><td class="num">412</td><td class="num">710</td></tr>
+          <tr><td>pendulum-swingup</td><td class="num">1</td><td class="num">8</td><td class="num">47</td><td class="num">151</td></tr>
+          <tr class="strong"><td>mean of six tasks</td><td class="num">30</td><td class="num">106</td><td class="num">236</td><td class="num">398</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="table-note">Return per episode in the real environment; the maximum is 1000. random: uniformly random actions. cloned and trained inside: the cloned policy and the same policy after training inside the model, with air as the world model (mean of two world-model seeds; for trained inside, two training runs on each). data: the mean over the dataset's episodes; its expert episodes alone average 921. 30 episodes per task, from the same 30 initial states for every policy.</p>
-      <p>The table of five kinds above averages the world-model seeds finished so far, of three per kind: air 2, hrm_half 3, GRU 1, Transformer 2, one state 2. Each world model has one cloned policy and two training runs inside the model.</p>
-      <p><strong>What this shows, and what it does not.</strong> The gain is positive on every task, in each of the ten world models and in both training runs on each. Against the cloned policy on the same initial states, it is at least 3 standard errors in 53 of the 60 pairs of world model and task. Inside the model, the return the policy expects over the 15 imagined steps rose by about 11% during training; in the real environment the return about doubled. The reward head, trained only on the dataset, follows the reward the real environment pays while the policies play (median correlation 0.90 over tasks and runs, lowest 0.54). The returns are still low. The cloned policy reaches about a quarter of the average return of the episodes it was cloned from, and the trained policies, at 180 to 250, are still below that average (398) and far below the expert episodes (921). This is an improvement on a weak start, not a strong controller.</p>
-      <p><strong>The kinds of model are not told apart yet.</strong> For air, hrm_half, the GRU and the Transformer, the gain of a single world model lies between +91 and +151, and two training runs on the same world model differ by up to 41 in return, so the differences between these four are within the spread. The one-state model gains less on one of its two seeds (+60, against +103 on the other). The question for the full set is whether models that predict frames equally well are equally good places to train a policy.</p>
+    <p class="table-note">Return per episode in the real environment; the maximum is 1000. random: uniformly random actions. cloned and trained inside: the cloned policy and the same policy after training inside the model, with air as the world model (mean of three world-model seeds; for trained inside, two training runs on each). data: the mean over the dataset's episodes; its expert episodes alone average 921. 30 episodes per task, from the same 30 initial states for every policy.</p>
+      <p>Each row of the table of five kinds is a mean over three world-model seeds. Each world model has one cloned policy and two training runs inside the model.</p>
+      <p><strong>What this shows, and what it does not.</strong> The gain is positive on every task in each of the 15 world models, and in 179 of the 180 single training runs. Against the cloned policy on the same initial states, it is at least 3 standard errors in 81 of the 90 pairs of world model and task. Inside the model, the return the policy expects over the 15 imagined steps rose by about 11% during training; in the real environment the return about doubled. The reward head, trained only on the dataset, follows the reward the real environment pays while the policies play (median correlation 0.90 over tasks and runs, lowest 0.54). The returns are still low. The cloned policy reaches about a quarter of the average return of the episodes it was cloned from, and the trained policies, at 177 to 250, are still below that average (398) and far below the expert episodes (921). This is an improvement on a weak start, not a strong controller.</p>
+      <p><strong>What the test separates.</strong> Return after training, per world-model seed: air 221, 229, 259; hrm_half 235, 245, 270; GRU 247, 231, 253; Transformer 213, 193, 232; one state 200, 165, 165. Two training runs on the same world model differ by up to 41. air, hrm_half and the GRU overlap fully, so models that predict frames equally well (Section 4) are here equally good places to train a policy. The one-state model is below every seed of those three; the gap is on cup-catch (292 against 447 to 542) and reacher-easy (272 against 412 to 511), and on the other four tasks it is close to them. It is also the least accurate of the five (Section 4). The Transformer's seeds overlap air's lowest and the one-state model's highest, so it is separated from neither. With three seeds per kind these are observations, not significance tests.</p>
       <p><strong>How this differs from Dreamer&nbsp;4.</strong> The world model stays frozen in phase two, where Dreamer&nbsp;4 finetunes it together with new agent tokens; every world model here has to remain the one evaluated above. In place of agent tokens, one attention layer reads the model's state and the current frame's tokens into a feature vector for the heads. There is no continue head, because these episodes end only at the time limit. Imagined frames are the model's deterministic predictions, not samples. The heads, the returns and the PMPO loss follow Dreamer&nbsp;4, with its discount (0.997), horizon (15) and PMPO weights (0.5 and 0.3).</p>
     </details>
 
     <h2>What it means</h2>
     <p><strong>Do the two roles reappear?</strong> Yes. Where the input enters decides the roles, in a world model as on puzzles, and the split needs no separate weights. Two habits from puzzles do not carry over: cutting the gradient between steps, as <a href="https://arxiv.org/abs/2506.21734" target="_blank" rel="noopener noreferrer">HRM</a>, <a href="https://arxiv.org/abs/2510.04871" target="_blank" rel="noopener noreferrer">TRM</a> and <a href="https://arxiv.org/abs/2605.17811" target="_blank" rel="noopener noreferrer">AIR</a> do, and repeating the update cycle within a step both cost accuracy.</p>
-    <p><strong>Is it a better world model?</strong> Not at this size. A plain GRU is as accurate, and whether a model is trained to imagine matters more than whether it is recurrent or a Transformer. Recurrence gives air and the GRU a horizon not tied to the training window. Far past it AIR's network degrades more slowly than the GRU, with one state or two, though it still follows the episode on only half the tasks.</p>
+    <p><strong>Is it a better world model?</strong> Not at this size. A plain GRU is as accurate and as good a place to train a policy, and whether a model is trained to imagine matters more than whether it is recurrent or a Transformer. Recurrence gives air and the GRU a horizon not tied to the training window. Far past it AIR's network degrades more slowly than the GRU, with one state or two, though it still follows the episode on only half the tasks.</p>
 
     <h2>Limitations</h2>
     <ul class="tight">
-      <li>Accuracy is latent-space error under a frozen tokenizer; the downstream test covers six tasks and does not yet separate the models.</li>
+      <li>Accuracy is latent-space error under a frozen tokenizer; the downstream test covers six tasks and three seeds, and separates only the one-state model from the rest.</li>
       <li>The baselines are untuned, and the Transformers have neither Dreamer&nbsp;4's noise objective nor relative time positions.</li>
       <li>Pooled error is dominated by the high-error tasks, the three walker tasks above all.</li>
       <li>All data are simulated DeepMind Control episodes from trained agents.</li>
@@ -494,14 +494,14 @@
 
     <h2>Next steps</h2>
     <ul class="tight">
-      <li>Finish the downstream comparison, and ask whether models that predict frames equally well are equally good places to train a policy.</li>
+      <li>Run the downstream test on more tasks and seeds, to see whether the Transformer's lower return is real.</li>
       <li>Measure how much of the simulator's state the model still holds after 100 and more imagined frames.</li>
       <li>Train both families with Dreamer&nbsp;4's noise objective.</li>
     </ul>
     <details class="more fold">
       <summary>Status and open questions</summary>
       <ul class="tight" style="margin-top: 0.9rem">
-        <li>Downstream test: ten of the 15 world models are in. The other five are still to run; their jobs stopped at the first step in the real environment.</li>
+        <li>Downstream test: all 15 world models are in (three seeds for each of five kinds).</li>
         <li>Seeds: numbers are means over 3 seeds unless a table marks them otherwise.</li>
         <li>Open: why a second L&ndash;H cycle within a step hurts (Section 3).</li>
         <li>Open: why training on 64-step windows makes air less accurate (Section 5).</li>
