@@ -109,7 +109,7 @@
     <h1>Two Roles in a World Model</h1>
     <p class="subtitle">AIR's two roles carry over from puzzles to a recurrent world model</p>
     <p class="meta"><strong>Jucheng Shen</strong></p>
-    <p class="meta venue">Work in progress | Last updated Nov 29, 2026 | follow-up to <a href="../air/">One Model, Two Roles</a> (AIR)</p>
+    <p class="meta venue">Work in progress | Last updated Nov 30, 2026 | follow-up to <a href="../air/">One Model, Two Roles</a> (AIR)</p>
 
 
     <div class="summary">
@@ -493,15 +493,19 @@
     </ul>
 
     <h2>Next steps</h2>
+    <p>The most accurate air runs a single L&ndash;H cycle per step, so the loop that defines AIR is never repeated. The next experiments look for conditions under which repeating it helps, as recent work reports for world models (<a href="https://arxiv.org/abs/2606.18208" target="_blank" rel="noopener noreferrer">Looped World Models</a>) and policies (<a href="https://arxiv.org/abs/2609.37432" target="_blank" rel="noopener noreferrer">Looped Actor</a>).</p>
     <ul class="tight">
-      <li>Run the downstream test on more tasks and seeds, to see whether the Transformer's lower return is real.</li>
-      <li>Measure how much of the simulator's state the model still holds after 100 and more imagined frames.</li>
-      <li>Train both families with Dreamer&nbsp;4's noise objective.</li>
+      <li><strong>Longer steps (running).</strong> One model step covers 4 or 8 frames instead of one. With more to work out in a step, a second cycle may begin to help; Looped Actor gains most where an action needs several steps of planning.</li>
+      <li><strong>Dreamer&nbsp;4's noise objective.</strong> Train both families to produce each frame over several denoising passes. air can carry <i>z</i><sub>L</sub> from one pass to the next, which gives its cycles something to refine. For long horizons, <a href="https://arxiv.org/abs/2608.07420" target="_blank" rel="noopener noreferrer">DPWM</a> finds that the objective matters more than the backbone.</li>
+      <li><strong>Analysis without new training.</strong> Measure how much of the simulator's state the model still holds after 100 and more imagined frames, and how fast a small change in a state grows or fades from step to step. A related tool, the <a href="https://arxiv.org/abs/2609.01924" target="_blank" rel="noopener noreferrer">Jacobian lens</a>, shows what looped Transformers carry from one loop to the next.</li>
+      <li><strong>A loss on every cycle.</strong> Apply the loss after each cycle, not only the last, so that each extra cycle is trained to improve the prediction, with the limit on input injection that <a href="https://arxiv.org/abs/2604.12946" target="_blank" rel="noopener noreferrer">Parcae</a> uses to keep looped training stable.</li>
+      <li><strong>More downstream runs.</strong> More tasks and seeds, to see whether the Transformer's lower return is real.</li>
     </ul>
     <details class="more fold">
       <summary>Status and open questions</summary>
       <ul class="tight" style="margin-top: 0.9rem">
         <li>Downstream test: all 15 world models are in (three seeds for each of five kinds).</li>
+        <li>Longer steps: the first runs are training (one seed; steps of 4 and 8 frames; air with one and two cycles, the GRU and the Transformer).</li>
         <li>Seeds: numbers are means over 3 seeds unless a table marks them otherwise.</li>
         <li>Open: why a second L&ndash;H cycle within a step hurts (Section 3).</li>
         <li>Open: why training on 64-step windows makes air less accurate (Section 5).</li>
