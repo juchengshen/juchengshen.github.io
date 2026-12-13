@@ -237,7 +237,7 @@
     </details>
 
     <h3>3. Two design choices that help</h3>
-    <p><strong>Sending the frame only into L is more accurate than sending it into both updates, and one update of each state per frame is more accurate than AIR's six.</strong> On the 18 tasks air's error is 14% below that of sym, which sends the frame into both, and lower on every task. On puzzles AIR runs six updates per step, (L,&nbsp;L,&nbsp;H,&nbsp;L,&nbsp;L,&nbsp;H). Here one (L,&nbsp;H) pair has about a third less error at a third of the compute, so every model on this page uses it.</p>
+    <p><strong>Sending the frame only into L is more accurate than sending it into both updates, and one update of each state per frame is more accurate than AIR's six.</strong> On the 18 tasks air's error is 14% below that of sym, which sends the frame into both, and lower on every task. Sending the frame only into H is almost as accurate as sending it only into L (3% apart), so what matters is that it enters one update, not both. On puzzles AIR runs six updates per step, (L,&nbsp;L,&nbsp;H,&nbsp;L,&nbsp;L,&nbsp;H). Here one (L,&nbsp;H) pair has about a third less error at a third of the compute, so every model on this page uses it.</p>
     <figure class="chart">
       <div class="chart-title">Error with six updates per step and with (L,&nbsp;H)</div>
       <div class="chart-key"><span><i class="dot hollow" style="border-color:#807c75"></i><span class="k">six updates</span></span><span><i class="dot" style="background:#807c75"></i><span class="k">(L,&nbsp;H)</span></span></div>
@@ -258,6 +258,7 @@
         <tbody>
           <tr class="strong"><td>air</td><td class="num">0.0123</td><td class="num">0.0353</td></tr>
           <tr><td>sym</td><td class="num">0.0176</td><td class="num">0.0411</td></tr>
+          <tr><td>hx (frame only into H)</td><td class="num">&ndash;</td><td class="num">0.0362</td></tr>
           <tr><td>hrm_half (two networks, same parameters)</td><td class="num">0.0108</td><td class="num">0.0329</td></tr>
           <tr><td>hrm (two networks, 2&times; parameters)</td><td class="num">0.0136</td><td class="num">0.0349</td></tr>
           <tr><td>repeat the last frame</td><td class="num">0.236</td><td class="num">0.165</td></tr>
@@ -265,6 +266,7 @@
       </table>
     </div>
     <p class="table-note">Error as defined in Setup, pooled over tasks. &ldquo;Repeat the last frame&rdquo; predicts that nothing moves.</p>
+      <p><strong>Sending the frame only into H is almost as accurate as sending it only into L.</strong> A further wiring, hx, sends the frame into the H-update alone, the update of the state the prediction is read from (18 tasks, 3 seeds). Its error is 0.0362: 3% above air's and 12% below sym's, with seeds that lie between the two and overlap neither. It is ahead of sym on 15 tasks and of air on 6. So the gain over sym comes from the frame entering one update, not from keeping the frame out of the state that is read. The two states of hx still differ, but not as air's do. Only <i>z</i><sub>H</sub> holds the prediction (a readout ratio of 103), and it holds most of the memory as well: while imagining, a linear probe recovers the simulator's state with R&sup2; 0.61 from <i>z</i><sub>H</sub> and 0.45 from <i>z</i><sub>L</sub>, against 0.58 and 0.60 in air and 0.40 from a single frame. Freezing <i>z</i><sub>L</sub> while imagining raises hx's error by 6%, where it quadruples air's. So the low error does not need the memory to sit in a state of its own. hx is still well ahead of the one-state model (0.0471); what its <i>z</i><sub>L</sub> adds is open.</p>
       <p><strong>Sharing the weights costs a little on pooled error, and more on some tasks.</strong> hrm_half has the same number of parameters as air and uses half its compute per step. Its pooled error is 12% lower on cup-catch and 7% lower on the 18 tasks. Task by task it is ahead on 14 of the 18: within 4% of air on the walker and hopper tasks, 1.6 to 2.1 times as accurate on the cartpole, acrobot and reacher tasks, and 3.3 times on pendulum (figure in Section 4). More parameters do not help: hrm, whose two networks are each as large as air's one, is not more accurate than air (0.0136 against 0.0123 on cup-catch, 0.0349 against 0.0353 on the 18 tasks).</p>
       <p><strong>The two schedules, as a table.</strong> We first ported AIR's six-update schedule unchanged; the numbers below are those of the figure above.</p>
       <div class="table-wrap">
@@ -284,7 +286,7 @@
       </div>
       <p class="table-note">Error as defined in Setup. Means over 3 seeds, except &dagger; two seeds (the third diverged at the start of training) and &Dagger; one seed.</p>
       <p><strong>(L,&nbsp;H) is more accurate for every variant, by 17% to 55%, at a third of the compute per step.</strong> Training is also more consistent: on the 18 tasks air's three seeds span 0.0007, against 0.0067 with six updates. Even with the one-step gradient, air with (L,&nbsp;H) is more accurate than air with six updates and BPTT (0.0459 against 0.0517 on the 18 tasks).</p>
-      <p><strong>What hurts is a second L&ndash;H cycle within a step, not the number of updates.</strong> AIR's schedule runs the cycle (L,&nbsp;L,&nbsp;H) twice per step. A second L-update inside one cycle costs little: (L,&nbsp;L,&nbsp;H) is 7% above (L,&nbsp;H). Repeating the cycle costs about 50%: (L,&nbsp;H,&nbsp;L,&nbsp;H) reaches 0.0528 with four updates, close to AIR's 0.0517 with six, and a third cycle is slightly worse again (0.0561). The length of the gradient path does not explain this: (L,&nbsp;L,&nbsp;H) has a longer path than (L,&nbsp;H) and loses little, and the two six-update schedules have the same path length but differ. The specialization also weakens with every added cycle (a readout ratio of 196, 145 and 110 for one, two and three cycles). Why a second H-update per frame hurts is open.</p>
+      <p><strong>What hurts is a second L&ndash;H cycle within a step, not the number of updates.</strong> AIR's schedule runs the cycle (L,&nbsp;L,&nbsp;H) twice per step. A second L-update inside one cycle costs little: (L,&nbsp;L,&nbsp;H) is 7% above (L,&nbsp;H). Repeating the cycle costs 46%: (L,&nbsp;H,&nbsp;L,&nbsp;H) reaches 0.0516 with four updates, level with AIR's 0.0517 with six, and a third cycle is slightly worse again (0.0561). The length of the gradient path does not explain this: (L,&nbsp;L,&nbsp;H) has a longer path than (L,&nbsp;H) and loses little, and the two six-update schedules have the same path length but differ. The specialization also weakens with every added cycle (a readout ratio of 196, 150 and 110 for one, two and three cycles). Why a second H-update per frame hurts is open.</p>
     <div class="table-wrap">
       <table>
         <thead>
@@ -293,7 +295,7 @@
         <tbody>
           <tr class="strong"><td>L, H</td><td class="num">2</td><td class="num">0.0353</td></tr>
           <tr><td>L, L, H</td><td class="num">3</td><td class="num">0.0378&Dagger;</td></tr>
-          <tr><td>L, H, L, H</td><td class="num">4</td><td class="num">0.0528&Dagger;</td></tr>
+          <tr><td>L, H, L, H</td><td class="num">4</td><td class="num">0.0516</td></tr>
           <tr><td>L, H, L, H, L, H</td><td class="num">6</td><td class="num">0.0561&Dagger;</td></tr>
           <tr><td>L, L, H, L, L, H (AIR)</td><td class="num">6</td><td class="num">0.0517</td></tr>
         </tbody>
@@ -379,15 +381,15 @@
           </thead>
           <tbody>
             <tr><td>air, one cycle (L,&nbsp;H)</td><td class="num">0.0353</td><td class="num">0.0645</td><td class="num">0.0894</td></tr>
-            <tr><td>air, two cycles (L,&nbsp;H,&nbsp;L,&nbsp;H)</td><td class="num">0.0528&Dagger;</td><td class="num">0.0654</td><td class="num">0.0832</td></tr>
+            <tr><td>air, two cycles (L,&nbsp;H,&nbsp;L,&nbsp;H)</td><td class="num">0.0516</td><td class="num">0.0654</td><td class="num">0.0832</td></tr>
             <tr><td>GRU</td><td class="num">0.0352</td><td class="num">0.0610</td><td class="num">0.0804</td></tr>
             <tr><td>Transformer 13.6M, context masking</td><td class="num">0.0367</td><td class="num">0.0676</td><td class="num">0.0918</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="table-note">Without frames. Means over 3 seeds; &Dagger; two seeds. The columns cover different stretches of frames (24, 96 and 192), so compare within a column.</p>
+      <p class="table-note">Without frames. Means over 3 seeds. The columns cover different stretches of frames (24, 96 and 192), so compare within a column.</p>
       <p>At one frame per step air with one cycle, the GRU and the Transformer are within 5%. At 4 frames per step the GRU's error is 5% below one-cycle air's. At 8 frames it is 10% below one-cycle air's and 3% below two-cycle air's, ahead on 15 and on 12 of the 18 tasks, and the seeds do not overlap in either comparison. One-cycle air stays 3 to 5% below the Transformer. air is the more accurate at the first imagined step (0.021 against the GRU's 0.024 at 4 frames, one cycle) and the less accurate at the 24th (0.085 against 0.077). The two roles are still there but weaker: on the last real frame the readout ratio is 56 at 4 frames per step and 24 at 8, against 196 at one (61 and 31 with two cycles).</p>
-      <p>The second cycle's cost shrinks as the step grows, and then turns into a gain. At one frame per step two cycles have 50% more error than one (two seeds) and are behind on every task. At 4 frames per step the two are level: 1% apart, with seeds that overlap, and two cycles are ahead on 6 tasks. At 8 frames two cycles have 7% less error, their seeds lie below all of one cycle's, and they are ahead on 13 tasks and at each of the 24 imagined steps. Two cycles run the network twice as often per step, and the GRU is still ahead of them.</p>
+      <p>The second cycle's cost shrinks as the step grows, and then turns into a gain. At one frame per step two cycles have 46% more error than one and are behind on every task. At 4 frames per step the two are level: 1% apart, with seeds that overlap, and two cycles are ahead on 6 tasks. At 8 frames two cycles have 7% less error, their seeds lie below all of one cycle's, and they are ahead on 13 tasks and at each of the 24 imagined steps. Two cycles run the network twice as often per step, and the GRU is still ahead of them.</p>
       <p><strong>Doubling the Transformer helps it on most tasks, but not on pooled error.</strong> The 27.3M Transformer is more accurate than the 13.6M one on 13 of the 18 tasks, by 1.1 to 1.9 times, and the same or slightly worse on the three walker tasks, finger-spin and hopper-stand. Those are the high-error tasks, so its pooled error is the same (0.0367). Against the larger Transformer, air is ahead on 7 tasks and hrm_half on 9, and the geometric-mean ratios are 1.6 and 1.1.</p>
       <p><strong>Teacher forcing is what makes a Transformer look weak.</strong> Trained with teacher forcing, the 27.3M Transformer has more than twice the error of the context-masked one (0.0801 against 0.0367 on the 18 tasks, 0.0394 against 0.0148 on cup-catch). Scheduled sampling recovers part of the gap (0.0525 and 0.0301). Compared only against the teacher-forced Transformer, air would look 19% to 64% more accurate; that gap comes from the training, not from the architecture.</p>
     <figure class="chart">
@@ -546,7 +548,7 @@
     <h2>Next steps</h2>
     <p>At one frame per step the most accurate air runs a single L&ndash;H cycle, so the loop that defines AIR is never repeated. Controlled comparisons find a gain from repeating shared layers in large video-diffusion world models (<a href="https://arxiv.org/abs/2611.34199" target="_blank" rel="noopener noreferrer">Loop4D</a>, <a href="https://arxiv.org/abs/2611.25595" target="_blank" rel="noopener noreferrer">LoopedWAM</a>) and in policies (<a href="https://arxiv.org/abs/2609.37432" target="_blank" rel="noopener noreferrer">Looped Actor</a>). The next experiments look for conditions under which it helps here.</p>
     <ul class="tight">
-      <li><strong>Longer steps (done).</strong> When one model step covers 8 frames instead of one, a second cycle helps: its error goes from 50% above one cycle's to 7% below (3 seeds; Section 4). It is one condition under which repeating the cycle pays, but the GRU is still 3% ahead there.</li>
+      <li><strong>Longer steps (done).</strong> When one model step covers 8 frames instead of one, a second cycle helps: its error goes from 46% above one cycle's to 7% below (3 seeds; Section 4). It is one condition under which repeating the cycle pays, but the GRU is still 3% ahead there.</li>
       <li><strong>Dreamer&nbsp;4's noise objective.</strong> Train both families to produce each frame over several denoising passes. air can carry <i>z</i><sub>L</sub> from one pass to the next, which gives its cycles something to refine. For long horizons, <a href="https://arxiv.org/abs/2608.07420" target="_blank" rel="noopener noreferrer">DPWM</a> finds that the objective matters more than the backbone.</li>
       <li><strong>More downstream runs.</strong> More tasks and seeds, to see whether the Transformer's lower return is real.</li>
     </ul>
@@ -556,7 +558,7 @@
         <li>Downstream test: all 15 world models are in (three seeds for each of five kinds).</li>
         <li>Longer steps: three seeds, steps of 4 and 8 frames; air with one and two cycles, the GRU and the Transformer are done (Section 4).</li>
         <li>Planner test: three tasks, three world-model seeds, 10 episodes per task, looking 4 and 16 steps ahead; air, hrm_half and the GRU are done (Section 6).</li>
-        <li>Running: a variant that sends the frame only into the H-update (three seeds), and the third seed of two cycles at one frame per step.</li>
+        <li>Frame only into H (hx): three seeds on the 18 tasks are done (Section 3). Open: what its <i>z</i><sub>L</sub> adds.</li>
         <li>A loss on every cycle: tried on one seed at one frame per step; it did not help (Section 3).</li>
         <li>Seeds: numbers are means over 3 seeds unless a table marks them otherwise.</li>
         <li>Open: why a second L&ndash;H cycle hurts at one frame per step. An untrained first cycle is not the reason, and the cost is gone at 8 frames per step (Sections 3 and 4).</li>
