@@ -7,7 +7,15 @@
   <meta name="description" content="CadLLM is a training-free controller that uses a diffusion LLM's own confidence to speed up decoding with competitive accuracy.">
   <link rel="icon" href="../../favicon.ico?v=20261103-1" sizes="16x16 32x32 48x48">
   <link rel="icon" href="../../favicon.svg?v=20261103-1" type="image/svg+xml" sizes="any">
-  <link rel="stylesheet" href="../../post.css?v=20261222-1">
+  <link rel="stylesheet" href="../../post.css?v=20261222-2">
+  <style>
+    .fig-policies { margin: 0.5rem 0 1rem; }
+    .fig-policies > div { display: grid; grid-template-columns: 8.2em 1fr 3em; align-items: center; gap: 0.8rem; padding: 0.2rem 0; }
+    .fig-policies b { height: 7px; border-radius: 4px; background: #efede8; overflow: hidden; }
+    .fig-policies em { display: block; height: 100%; border-radius: 4px; background: #4f7fd6; }
+    .fig-policies span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+    .fig-conf span { font-variant-numeric: tabular-nums; }
+  </style>
 </head>
 <body>
   <main class="post">
@@ -27,16 +35,16 @@
     <p><a href="https://arxiv.org/abs/2505.22618" target="_blank" rel="noopener noreferrer">Fast-dLLM</a> speeds this up by unmasking, in parallel, every position whose confidence clears a threshold. But its plan is static: fixed block sizes, a fixed number of steps per block, fixed sampling breadth, and a fixed commit threshold.</p>
 
     <h2>Confidence is not uniform</h2>
-    <p>A static plan would be fine if every part of a sequence were equally hard, but it is not. Within a block, confidence rises quickly and then plateaus. Across blocks, some stabilize immediately while others stay uncertain. A fixed schedule therefore over-refines easy blocks and under-serves harder ones.</p>
+    <p>A static plan would be fine if every part of a sequence were equally hard, but it is not. Within a block, confidence usually starts high, stays nearly flat, and drops in the last few steps. Across blocks, some are confident from the start while others stay less certain throughout. A fixed schedule therefore over-refines easy blocks and under-serves harder ones.</p>
     <figure>
-      <img src="../../assets/img/posts/cadllm/confidence.webp" width="1500" height="445" loading="lazy" alt="Three heatmaps of mean token confidence by block and step for GSM8K, HumanEval and MBPP. Confidence varies clearly across blocks and steps.">
-      <figcaption>Per-block, per-step confidence on three datasets. Lighter means higher confidence.</figcaption>
+      <div class="fig" id="fig-confidence"><noscript><img src="../../assets/img/posts/cadllm/confidence.webp" width="1500" height="445" loading="lazy" alt="Three heatmaps of mean token confidence by block and step for GSM8K, HumanEval and MBPP. Confidence varies clearly across blocks and steps."></noscript></div>
+      <figcaption>Per-block, per-step confidence on three datasets. Lighter means higher confidence. Values are read back from the paper's figure, so they are approximate.</figcaption>
     </figure>
     <p>This work grew out of our earlier workshop paper, <a href="https://arxiv.org/abs/2511.02077" target="_blank" rel="noopener noreferrer">OSDT</a>, which found that confidence trajectories are nearly identical across inputs from the same dataset, so thresholds calibrated on a single sequence can be reused for later inputs. CadLLM goes further by adapting block size, steps, vocabulary, and threshold during decoding.</p>
     <p>Sampling breadth has its own cost. Softmax runs at every step, and running it over the full vocabulary of about 50K tokens is nearly an order of magnitude slower than using a small subset.</p>
-    <figure class="narrow">
-      <img src="../../assets/img/posts/cadllm/softmax-latency.webp" width="1100" height="724" loading="lazy" alt="Line chart of softmax latency against the number of tokens. Latency stays near 5 microseconds up to 1000 tokens and reaches 49.4 microseconds for the full vocabulary.">
-      <figcaption>Softmax latency against vocabulary size, on a log scale.</figcaption>
+    <figure>
+      <div class="fig" id="fig-latency"><noscript><img src="../../assets/img/posts/cadllm/softmax-latency.webp" width="1100" height="724" loading="lazy" alt="Line chart of softmax latency against the number of tokens. Latency stays near 5 microseconds up to 1000 tokens and reaches 49.4 microseconds for the full vocabulary."></noscript></div>
+      <figcaption>Softmax latency against vocabulary size.</figcaption>
     </figure>
 
     <h2>One signal, four policies</h2>
@@ -55,8 +63,8 @@
       </table>
     </div>
     <figure>
-      <img src="../../assets/img/posts/cadllm/overview.webp" width="1338" height="1070" loading="lazy" alt="Overview diagram. High confidence maps to a large block, few steps, a low threshold and a small vocabulary; low confidence maps to the opposite. Below, the controller updates these parameters in a loop around the diffusion LLM.">
-      <figcaption>The controller replaces static parameters with values updated from confidence during decoding.</figcaption>
+      <div class="fig" id="fig-controller"><noscript><img src="../../assets/img/posts/cadllm/overview.webp" width="1338" height="1070" loading="lazy" alt="Overview diagram. High confidence maps to a large block, few steps, a low threshold and a small vocabulary; low confidence maps to the opposite. Below, the controller updates these parameters in a loop around the diffusion LLM."></noscript></div>
+      <figcaption>Drag the slider to set the confidence. Block size and step budget are fixed when a block starts; vocabulary and threshold update during decoding. Rules and ranges are the ones we use on LLaDA; the token confidences are simulated, so the pass counts are only illustrative.</figcaption>
     </figure>
     <p>Each policy is a simple rule, using linear interpolation with clipping. For example, with <i>c&#772;</i> as the recent mean confidence:</p>
     <p class="equation">
@@ -131,5 +139,7 @@
   <footer>
     &copy; 2026 Jucheng Shen.
   </footer>
+  <script src="../../assets/js/figkit.js?v=20261222-2"></script>
+  <script src="figures.js?v=20261222-2"></script>
 </body>
 </html>

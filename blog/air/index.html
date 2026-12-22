@@ -7,7 +7,7 @@
   <meta name="description" content="A shared-weight recurrent Transformer can develop two distinct roles when one update receives the input and the other does not.">
   <link rel="icon" href="../../favicon.ico?v=20261103-1" sizes="16x16 32x32 48x48">
   <link rel="icon" href="../../favicon.svg?v=20261103-1" type="image/svg+xml" sizes="any">
-  <link rel="stylesheet" href="../../post.css?v=20261222-1">
+  <link rel="stylesheet" href="../../post.css?v=20261222-2">
 </head>
 <body>
   <main class="post">
@@ -34,8 +34,8 @@
     </p>
     <p>The updates run in the order L, L, H, L, L, H within each cycle. Only <i>z</i><sub>H</sub> is directly supervised, and the division of labor described below is not built into the update rule.</p>
     <figure>
-      <img src="../../assets/img/posts/air/architecture.webp" width="1500" height="829" loading="lazy" alt="Diagram of AIR: one shared Transformer takes the two states plus the input for the L-update, and the two states with no input for the H-update.">
-      <figcaption>The AIR testbed. The same Transformer is reused with the input for L-updates (top) and without it for H-updates (bottom).</figcaption>
+      <div class="fig" id="fig-loop"><noscript><img src="../../assets/img/posts/air/architecture.webp" width="1500" height="829" loading="lazy" alt="Diagram of AIR: one shared Transformer takes the two states plus the input for the L-update, and the two states with no input for the H-update."></noscript></div>
+      <figcaption>The AIR testbed: one cycle of six sub-steps. The same Transformer is reused with the input for L-updates and without it for H-updates. The small grids are schematic.</figcaption>
     </figure>
 
     <h2>Two different-looking states</h2>
@@ -45,17 +45,17 @@
       <li><i>z</i><sub>L</sub> is <strong>partially committed</strong>: some positions stay undecided, and those positions move from one sub-step to the next.</li>
     </ul>
     <figure>
-      <img src="../../assets/img/posts/air/sudoku-air.webp" width="1400" height="350" loading="lazy" alt="Four decoded Sudoku boards. The two boards for z_H are complete; the two boards for z_L have some blank gray cells in different places.">
-      <figcaption>Sudoku with AIR. Left two boards: <i>z</i><sub>H</sub>. Right two boards: <i>z</i><sub>L</sub>, with undecided cells in gray.</figcaption>
+      <div class="fig" id="fig-sudoku"><noscript><img src="../../assets/img/posts/air/sudoku-air.webp" width="1400" height="350" loading="lazy" alt="Four decoded Sudoku boards. The two boards for z_H are complete; the two boards for z_L have some blank gray cells in different places."></noscript></div>
+      <figcaption>Sudoku with AIR: each state decoded at two sub-steps. <i>z</i><sub>H</sub> is complete; <i>z</i><sub>L</sub> leaves some cells undecided, in gray.</figcaption>
     </figure>
     <figure>
-      <img src="../../assets/img/posts/air/maze-air.webp" width="1500" height="358" loading="lazy" alt="Four decoded mazes. The two mazes for z_H are complete with one solution path; the two mazes for z_L contain gray undecided regions.">
-      <figcaption>Maze with AIR. Left two: <i>z</i><sub>H</sub>. Right two: <i>z</i><sub>L</sub>. Black is wall, blue is the solution path, gray is undecided, red is goal, and green is start.</figcaption>
+      <div class="fig" id="fig-maze"><noscript><img src="../../assets/img/posts/air/maze-air.webp" width="1500" height="358" loading="lazy" alt="Four decoded mazes. The two mazes for z_H are complete with one solution path; the two mazes for z_L contain gray undecided regions."></noscript></div>
+      <figcaption>Maze with AIR: each state decoded at two sub-steps. <i>z</i><sub>H</sub> is complete; <i>z</i><sub>L</sub> has gray undecided regions and extra start and goal cells.</figcaption>
     </figure>
     <p>Injecting the input into both updates nearly removes this split. <i>z</i><sub>L</sub> no longer shows visible undecided regions, so the split is not simply a result of carrying two states.</p>
     <figure>
-      <img src="../../assets/img/posts/air/sudoku-symmetric.webp" width="1400" height="350" loading="lazy" alt="Four decoded Sudoku boards from the symmetric model. None of them has blank cells.">
-      <figcaption>The symmetric control, with input in both updates. <i>z</i><sub>L</sub> (right two boards) no longer shows undecided cells.</figcaption>
+      <div class="fig" id="fig-symmetric"><noscript><img src="../../assets/img/posts/air/sudoku-symmetric.webp" width="1400" height="350" loading="lazy" alt="Four decoded Sudoku boards from the symmetric model. None of them has blank cells."></noscript></div>
+      <figcaption>The symmetric control, with input in both updates. <i>z</i><sub>L</sub> no longer shows undecided cells.</figcaption>
     </figure>
 
     <h2>The signal that matters</h2>
@@ -79,8 +79,8 @@
     <h2>Local and global attention</h2>
     <p>The split also shows up in attention. L-updates attend more locally than H-updates on both tasks. On Sudoku, at the deepest layer and for control query cells, L places about 47% more attention mass than H on the cells that share a row, column, or box with the query. On Sudoku, L also puts extra attention on currently violated cells in deeper layers; on Maze, this extra attention is explained by locality alone.</p>
     <figure>
-      <img src="../../assets/img/posts/air/attention.webp" width="1300" height="626" loading="lazy" alt="Two Sudoku attention heatmaps for the same query cell. L-mode concentrates strongly on the query cell and its neighbors; H-mode is spread across the board.">
-      <figcaption>Attention from one query cell in a Sudoku puzzle. The L-update (left) places roughly 0.81 of its mass in the query's neighborhood, against 0.24 for the H-update (right).</figcaption>
+      <div class="fig" id="fig-attention"><noscript><img src="../../assets/img/posts/air/attention.webp" width="1300" height="626" loading="lazy" alt="Two Sudoku attention heatmaps for the same query cell. L-mode concentrates strongly on the query cell and its neighbors; H-mode is spread across the board."></noscript></div>
+      <figcaption>Attention from one query cell in a Sudoku puzzle. The L-update places roughly 0.81 of its mass in the query's neighborhood, counting the query cell itself, against 0.24 for the H-update. Cell values are read back from the paper's heatmap, so they are approximate.</figcaption>
     </figure>
 
     <h2>The two states depend on each other</h2>
@@ -107,5 +107,7 @@
   <footer>
     &copy; 2026 Jucheng Shen.
   </footer>
+  <script src="../../assets/js/figkit.js?v=20261222-2"></script>
+  <script src="figures.js?v=20261222-2"></script>
 </body>
 </html>
