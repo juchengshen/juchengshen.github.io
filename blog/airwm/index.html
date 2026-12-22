@@ -100,6 +100,13 @@
     .variant .v-name { margin-top: 6px; font-size: 0.8rem; font-weight: 600; text-align: center; }
     .variant .v-desc { font-size: 0.7rem; line-height: 1.4; color: var(--text-light); text-align: center; }
     tr.group td { font-weight: 600; padding-top: 0.6rem; }
+    .plot .fig-read { margin-top: 0.35rem; }
+    .row { transition: transform .6s ease; }
+    .row .hit { fill: transparent; }
+    .row.on .hit { fill: #1b1a17; fill-opacity: 0.05; }
+    .roll-bar { margin-top: 0.5rem; }
+    .roll-bar .fig-controls { margin-bottom: 0; }
+    .roll-bar .fig-controls span { font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -123,7 +130,7 @@
     <figure>
       <video class="roll-video roll-wide" loop muted playsinline controls preload="none" width="1200" height="488" poster="../../assets/img/posts/airwm/rollouts_air_wide_poster.jpg?v=20261122d" aria-label="Looping video. Six pairs of panels, for cup-catch, cartpole, pendulum, cheetah, finger and walker: the true frames on the left and air's imagined frames on the right. After the eight real frames air's ball, pole, pendulum, cheetah and finger stay sharp and follow the true motion closely; its walker keeps its shape while its pose drifts from the true one."><source src="../../assets/img/posts/airwm/rollouts_air_wide.mp4?v=20261122d" type="video/mp4"></video>
       <video class="roll-video roll-narrow roll-slim" loop muted playsinline controls preload="none" width="384" height="888" poster="../../assets/img/posts/airwm/rollouts_air_narrow_poster.jpg?v=20261122d" aria-label="Looping video. Six pairs of panels, for cup-catch, cartpole, pendulum, cheetah, finger and walker: the true frames on the left and air's imagined frames on the right. After the eight real frames air's ball, pole, pendulum, cheetah and finger stay sharp and follow the true motion closely; its walker keeps its shape while its pose drifts from the true one."><source src="../../assets/img/posts/airwm/rollouts_air_narrow.mp4?v=20261122d" type="video/mp4"></video>
-      <figcaption>Eight real frames, then 24 imagined ones (click to pause): the true frames on the left of each pair, air's prediction on the right. We chose these six windows because a teacher-forced Transformer visibly fails on them (Section 4), not because air does best on them; on walker-walk its pose drifts.</figcaption>
+      <figcaption>Eight real frames, then 24 imagined ones (pause, or drag the slider to step through them): the true frames on the left of each pair, air's prediction on the right. We chose these six windows because a teacher-forced Transformer visibly fails on them (Section 4), not because air does best on them; on walker-walk its pose drifts.</figcaption>
     </figure>
     <details class="more"><summary>The same windows as still frames</summary>
     <figure>
@@ -331,7 +338,7 @@
       <div class="chart-title">Error divided by the same-size Transformer's, per task</div>
       <div class="chart-key"><span><i class="dot" style="background:#4f7fd6"></i><span class="k">air</span></span><span><i class="dot" style="background:#7a5cc7"></i><span class="k">GRU</span></span><span><i class="dot hollow" style="border-color:#1baf7a"></i><span class="k">hrm_half</span></span><span class="key-side">&larr; recurrent model better</span><span class="key-side">Transformer better &rarr;</span></div>
       <div class="plot" id="fig-vs"></div>
-      <figcaption>Below 1, the recurrent model is more accurate. The number on the right is air's ratio. Log scale.</figcaption>
+      <figcaption>Below 1, the recurrent model is more accurate. The number on the right is the ratio of the model the tasks are sorted by. Log scale.</figcaption>
     </figure>
     <p>How a model is trained matters more than its architecture: a Transformer trained with teacher forcing, the usual way, has two to three times the error, so we compare only against models trained to imagine. And the second state earns its place: the one-state model, air's network with one state, has a third more error.</p>
     <details class="more fold">
@@ -629,8 +636,10 @@
     &copy; 2026 Jucheng Shen.
   </footer>
 
+  <script src="../../assets/js/figkit.js?v=20261222-2"></script>
   <script>
   (function () {
+    var K = window.FigKit;
     var C = { ink: "#1a1a1a", soft: "#666666", grid: "#ebe8e2", L: "#4f7fd6", Lf: "#eef3fc", H: "#df6f64", Hf: "#fcefed", other: "#807c75" };
     var NS = 'font-family="-apple-system, BlinkMacSystemFont, San Francisco, Roboto, Segoe UI, Helvetica Neue, Arial, sans-serif"';
 
@@ -699,6 +708,31 @@
       variant({ name: "hrm_half / hrm", rule: zl + " &larr; " + sb("L") + "(" + zl + " + " + zh + " + " + xt + ")<br>" + zh + " &larr; " + sb("H") + "(" + zh + " + " + zl + ")",
                 desc: "The input goes only into the L-update, and each state has its own network. hrm_half: two 2-layer networks (air's parameters, half its compute). hrm: two 4-layer networks (twice air's parameters)." });
 
+    // "z_L" -> z with subscript L, in HTML
+    function subH(s) { return esc(s).replace(/z_([LH])/g, "<i>z</i><sub>$1</sub>"); }
+    // controls and a player above a drawing
+    function controlsFor(el) {
+      var box = K.h("div", "fig");
+      el.parentNode.insertBefore(box, el);
+      return K.h("div", "fig-controls", box);
+    }
+    // a readout line below a plot; pointing at or tapping a .row shows its values
+    function withRows(el, hint) {
+      var svg = K.h("div", "", el), wrap = K.h("div", "fig", el), read = K.h("div", "fig-read", wrap, hint), on = null;
+      function pick(e) {
+        var g = e.target.closest ? e.target.closest(".row") : null;
+        if (g === on) return;
+        if (on) on.classList.remove("on");
+        on = g;
+        if (g) g.classList.add("on");
+        read.innerHTML = g ? g.getAttribute("data-read") : hint;
+      }
+      svg.addEventListener("pointermove", pick);
+      svg.addEventListener("pointerdown", pick);
+      svg.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") pick({ target: svg }); });
+      return { svg: svg, clear: function () { on = null; read.innerHTML = hint; } };
+    }
+
     // ---------- dot plot, drawn at the container's real width so text stays readable ----------
     function textW(s, px, bold) {
       var c = textW.c || (textW.c = document.createElement("canvas").getContext("2d"));
@@ -706,7 +740,27 @@
       return c.measureText(s).width;
     }
     function dotplot(id, cfg) {
-      var el = document.getElementById(id);
+      var el = document.getElementById(id), out = withRows(el, "Point at or tap a row for its values."), picked = 0;
+      function rowText(r) {
+        return subH(r.label) + ": " + (r.series[0].vals.length > 1 ? r.series : r.series.slice().reverse()).map(function (se) {
+          var name = se.name.replace(r.label + ", ", "");
+          return (name === r.label ? "" : subH(name) + " ") + se.vals.map(cfg.fmt).join(", ");
+        }).join("; ") + (r.series[0].vals.length > 1 ? " (three seeds)" : "");
+      }
+      // sort the rows by one series and fade the others
+      function order() {
+        var rowsG = Array.prototype.slice.call(out.svg.querySelectorAll(".row"));
+        var name = cfg.pick[picked];
+        function val(i) { return cfg.rows[i].series.filter(function (se) { return se.name === name; })[0].vals[0]; }
+        var idx = cfg.rows.map(function (r, i) { return i; }).sort(function (a, b) { return val(a) - val(b); });
+        idx.forEach(function (i, k) {
+          var g = rowsG[i];
+          g.style.transform = "translateY(" + (k * (cfg.rowH || 24) + +g.getAttribute("data-top")) + "px)";
+          g.querySelector(".right").textContent = cfg.fmt(val(i));
+          g.querySelectorAll("[data-s]").forEach(function (c) { c.setAttribute("opacity", c.getAttribute("data-s") === name ? 1 : 0.28); });
+        });
+      }
+      if (cfg.pick) K.choices(controlsFor(el), "Sort the tasks by", cfg.pick.map(function (n) { return "Sort by " + n; }), function (i) { picked = i; order(); });
       function draw() {
         var W = Math.max(280, el.clientWidth), fs = W < 420 ? 12 : 13, vw = cfg.vw || 46, lw = cfg.labelW || 0;
         cfg.rows.forEach(function (r) { if (!r.group) lw = Math.max(lw, Math.ceil(textW(r.label, fs, r.hi)) + 10); });
@@ -738,17 +792,20 @@
             ? t(X(cfg.ref), H - 3, cfg.refLabel, { size: 11.5, color: C.soft, plain: true })
             : t(X(cfg.ref) + 5, top + 9, cfg.refLabel, { size: 11.5, color: C.soft, anchor: "start", plain: true });
         }
+        var y00 = y;
         cfg.rows.forEach(function (r) {
           if (r.group) {
             s += t(0, y + 17, r.group, { size: 12, color: C.soft, anchor: "start", weight: 600, plain: true });
             y += gh; return;
           }
-          var cy = y + rh / 2;
+          var cy = rh / 2;
+          s += '<g class="row" data-top="' + y00 + '" data-read="' + rowText(r).replace(/"/g, "&quot;") + '" style="transform:translateY(' + y + 'px)">';
+          s += '<rect class="hit" x="0" y="0" width="' + W + '" height="' + rh + '" rx="3"/>';
           s += t(x0 - 6, cy + 4.5, r.label, { size: fs, anchor: "end", weight: r.hi ? 600 : null, plain: true });
           s += '<line x1="' + x0 + '" y1="' + cy + '" x2="' + x1 + '" y2="' + cy + '" stroke="#f3f1ec"/>';
           r.series.forEach(function (se) {
             se.vals.forEach(function (v, i) {
-              s += '<circle cx="' + X(v) + '" cy="' + cy + '" r="' + (se.hollow ? 4 : 4.6) + '" ' +
+              s += '<circle data-s="' + se.name + '" cx="' + X(v) + '" cy="' + cy + '" r="' + (se.hollow ? 4 : 4.6) + '" ' +
                 (se.hollow ? 'fill="#fff" stroke="' + se.color + '" stroke-width="1.8"' : 'fill="' + se.color + '" fill-opacity="0.85" stroke="#fff" stroke-width="1.5"') + ">" +
                 "<title>" + esc(se.name + (se.vals.length > 1 ? ", seed " + i : "") + ": " + cfg.fmt(v)) + "</title></circle>";
             });
@@ -756,10 +813,12 @@
           var v0 = r.series[0].vals, m = cfg.gmean
             ? Math.exp(v0.reduce(function (a, b) { return a + Math.log(b); }, 0) / v0.length)
             : v0.reduce(function (a, b) { return a + b; }, 0) / v0.length;
-          s += t(x1 + 8, cy + 4.5, r.right != null ? r.right : cfg.fmt(r.mean != null ? r.mean : m), { size: 12.5, anchor: "start", color: C.soft, plain: true });
+          s += t(x1 + 8, cy + 4.5, r.right != null ? r.right : cfg.fmt(r.mean != null ? r.mean : m), { size: 12.5, anchor: "start", color: C.soft, plain: true }).replace("<text", '<text class="right"') + "</g>";
           y += rh;
         });
-        el.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" ' + NS + ">" + s + "</svg>";
+        out.svg.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" ' + NS + ">" + s + "</svg>";
+        out.clear();
+        if (cfg.pick) order();
       }
       draw();
       var w = el.clientWidth;
@@ -828,7 +887,7 @@
     var VS = [["cheetah-run", 0.727, 0.622, 0.844], ["hopper-hop", 0.833, 0.826, 0.893], ["finger-spin", 0.852, 0.842, 0.929], ["hopper-stand", 0.861, 0.866, 0.892], ["walker-stand", 0.898, 0.935, 0.903], ["walker-walk", 0.904, 0.939, 0.891], ["walker-run", 0.906, 0.942, 0.903], ["cup-catch", 0.977, 0.692, 1.205], ["finger-turn-hard", 1.01, 0.791, 1.006], ["finger-turn-easy", 1.037, 0.817, 1.089], ["acrobot-swingup", 1.468, 0.791, 1.6], ["cartpole-swingup-sparse", 1.621, 0.996, 1.262], ["cartpole-balance-sparse", 1.66, 0.813, 1.348], ["cartpole-swingup", 1.834, 0.931, 1.413], ["pendulum-swingup", 1.892, 0.58, 1.615], ["cartpole-balance", 2.092, 0.995, 1.532], ["reacher-easy", 3.237, 1.758, 2.226], ["reacher-hard", 3.916, 2.012, 2.416]];
     dotplot("fig-vs", {
       log: true, domain: [0.5, 4.8], ticks: [0.5, 1, 2, 4], ticksNarrow: [1, 4], tick: function (k) { return String(k); }, fmt: f2,
-      rowH: 22, ref: 1, refLabel: "tie", refLabelBottom: true, sides: ["\u2190 recurrent model better", "Transformer better \u2192"],
+      pick: ["air", "GRU", "hrm_half"], rowH: 22, ref: 1, refLabel: "tie", refLabelBottom: true, sides: ["\u2190 recurrent model better", "Transformer better \u2192"],
       rows: VS.map(function (r) {
         return { label: r[0], mean: r[1], series: [{ name: "hrm_half", vals: [r[2]], color: "#1baf7a", hollow: true }, { name: "GRU", vals: [r[3]], color: "#7a5cc7" }, { name: "air", vals: [r[1]], color: C.L }] };
       })
@@ -937,7 +996,7 @@
 
     // ---------- paired dots: the same model under two update schedules (hollow: six updates, solid: (L, H)) ----------
     function pairplot(id, cfg) {
-      var el = document.getElementById(id);
+      var el = document.getElementById(id), out = withRows(el, "Point at or tap a row for its values.");
       function draw() {
         var W = Math.max(240, el.clientWidth), fs = 12.5, lw = 0, vw = 44, rh = 28, top = 22, s = "";
         cfg.rows.forEach(function (r) { lw = Math.max(lw, Math.ceil(textW(r[0], fs, r[0] === "air")) + 10); });
@@ -949,6 +1008,7 @@
         });
         cfg.rows.forEach(function (r, i) {
           var cy = top + i * rh + rh / 2, col = r[0] === "air" ? C.L : C.other, a = X(r[1]), b = X(r[2]);
+          s += '<g class="row" data-read="' + esc(r[0] + ": " + r[1].toFixed(4) + " with six updates, " + r[2].toFixed(4) + " with (L, H)") + '"><rect class="hit" x="0" y="' + (cy - rh / 2) + '" width="' + W + '" height="' + rh + '" rx="3"/>';
           s += t(x0 - 6, cy + 4.5, r[0], { size: fs, anchor: "end", weight: r[0] === "air" ? 600 : null, plain: true });
           s += '<line x1="' + x0 + '" y1="' + cy + '" x2="' + x1 + '" y2="' + cy + '" stroke="#f3f1ec"/>';
           s += '<line x1="' + (a - 4) + '" y1="' + cy + '" x2="' + (b + 12) + '" y2="' + cy + '" stroke="' + col + '" stroke-width="1.6"/>';
@@ -956,9 +1016,10 @@
           s += '<circle cx="' + a + '" cy="' + cy + '" r="4.2" fill="#fff" stroke="' + col + '" stroke-width="1.8"><title>' + esc(r[0] + ", six updates: " + r[1].toFixed(4)) + "</title></circle>";
           s += '<circle cx="' + b + '" cy="' + cy + '" r="4.8" fill="' + col + '" stroke="#fff" stroke-width="1.5"><title>' + esc(r[0] + ", (L, H): " + r[2].toFixed(4)) + "</title></circle>";
           if (r[3]) s += t(a + 7, cy - 3, r[3], { size: 11, color: C.soft, anchor: "start", plain: true });
-          s += t(x1 + 8, cy + 4.5, "−" + Math.round((1 - r[2] / r[1]) * 100) + "%", { size: 12.5, anchor: "start", color: C.soft, plain: true });
+          s += t(x1 + 8, cy + 4.5, "−" + Math.round((1 - r[2] / r[1]) * 100) + "%", { size: 12.5, anchor: "start", color: C.soft, plain: true }) + "</g>";
         });
-        el.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" ' + NS + ">" + s + "</svg>";
+        out.clear();
+        out.svg.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" ' + NS + ">" + s + "</svg>";
       }
       draw();
       var w = el.clientWidth;
@@ -982,7 +1043,24 @@
       return o;
     }
     function pipeline(id) {
-      var el = document.getElementById(id), G = "#3fa56f", GR = "#8b8983", GT = "#23704a";
+      var el = document.getElementById(id), G = "#3fa56f", GR = "#8b8983", GT = "#23704a", ui = null, time = 0;
+      // one pass: [path, color, what lights up when the dot arrives]
+      function paint() {
+        var LEG = 0.62, k = Math.floor(time / LEG), u = K.ease((time / LEG - k) / 0.85), n = ui.legs.length;
+        ui.legs.forEach(function (g, i) {
+          if (i === k) {
+            var q = g.path.getPointAtLength(u * g.len);
+            K.set(ui.dot, { cx: q.x, cy: q.y, fill: g.color, opacity: 1 });
+          }
+          if (g.glow) g.glow.setAttribute("opacity", k === i + 1 ? 0.3 * (1 - (time / LEG - k)) + 0.05 : 0);
+        });
+        if (k >= n) ui.dot.setAttribute("opacity", 0);
+        // the states are handed on while the prediction leaves the step
+        var c = K.clip((time - 4 * LEG) / (1.6 * LEG), 0, 1), p = ui.carry.getPointAtLength(K.ease(c) * ui.carry.getTotalLength());
+        K.set(ui.carryDot, { cx: p.x, cy: p.y, opacity: c > 0 && c < 1 ? 1 : 0 });
+        ui.pred.setAttribute("opacity", K.lerp(0.25, 1, K.clip((time - n * LEG) / 0.4, 0, 1)));
+        if (time > n * LEG + 2) time = 0;
+      }
       function draw() {
         var W = Math.max(300, el.clientWidth), two = W < 600, s = "";
         var wF = two ? 56 : 64, wA = two ? 130 : 150, wD = two ? 58 : 66, wT = two ? 112 : 124;
@@ -1025,7 +1103,7 @@
         }
         // states carried to the next step
         var sg = two ? 1 : -1, lx1 = ax + wA - 26, lx2 = ax + 26, ly = ay + sg * 37;   // above the box on one row, below it on two
-        s += '<path d="M' + lx1 + "," + ly + " C" + lx1 + "," + (ly + sg * 26) + " " + lx2 + "," + (ly + sg * 26) + " " + lx2 + "," + (ly + sg * 6) + '" fill="none" stroke="' + GR + '" stroke-width="1.6"/>';
+        s += '<path class="carry" d="M' + lx1 + "," + ly + " C" + lx1 + "," + (ly + sg * 26) + " " + lx2 + "," + (ly + sg * 26) + " " + lx2 + "," + (ly + sg * 6) + '" fill="none" stroke="' + GR + '" stroke-width="1.6"/>';
         s += '<polygon points="' + lx2 + "," + ly + " " + (lx2 - 4) + "," + (ly + sg * 7) + " " + (lx2 + 4) + "," + (ly + sg * 7) + '" fill="' + GR + '"/>';
         s += t(two ? Math.max(ax + wA / 2, 78) : ax + wA / 2, two ? ly + 38 : ly - 26, "states carried to step t+1", { size: 11, color: C.soft, plain: true });
         // 5 predicted tokens
@@ -1037,11 +1115,28 @@
         s += '<rect x="' + xs[5] + '" y="' + (cy[5] - 18) + '" width="' + wD + '" height="36" rx="7" fill="none" stroke="#b5b1aa" stroke-width="1.4" stroke-dasharray="4 3"/>';
         s += t(mid(5), cy[5] + 4, "decoder", { size: 12, plain: true }) + t(mid(5), cy[5] + 34, "only to view", { size: 11, color: C.soft, plain: true });
         s += darr(xs[5] + wD + 3, cy[5], xs[6] - 3, cy[6], GR);
-        s += '<image href="' + IMG + 'pipe_pred.jpg" x="' + xs[6] + '" y="' + (cy[6] - wF / 2) + '" width="' + wF + '" height="' + wF + '"/>';
+        s += '<image class="pred" href="' + IMG + 'pipe_pred.jpg" x="' + xs[6] + '" y="' + (cy[6] - wF / 2) + '" width="' + wF + '" height="' + wF + '"/>';
         s += t(mid(6), cy[6] + wF / 2 + 15, "frame t+1", { size: 12, color: C.soft, plain: true });
         el.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="A frame goes through a frozen tokenizer into 16 latent tokens, which with the action and a task token form the input. The input enters the z L state only; z L and z H update each other, the next frame\'s tokens are read from z H, and both states are carried to the next step. A decoder turns predicted tokens into a frame for viewing." ' + NS + ">" + s + "</svg>";
+        // the way of the dot, over the arrows drawn above
+        var svg = el.firstChild, pt = function () { return "M" + Array.prototype.slice.call(arguments).map(function (q) { return q[0] + " " + q[1]; }).join("L"); };
+        var glow = function (x) { return K.s("rect", { x: x, y: ay - 11, width: zw, height: 34, rx: 7, fill: x === zLx ? C.L : C.H, opacity: 0 }, svg); };
+        var gL = glow(zLx), gH = glow(zHx);
+        var legs = [
+          [pt([xs[0] + wF + 3, cy[0]], [xs[1], cy[1]]), GR], [pt([xs[1] + wT + 3, cy[1]], [xs[2], cy[2]]), GR],
+          [two ? pt([mid(2), cy[2] + 70], [mid(2), cy[2] + 104], [zLx + zw / 2, cy[2] + 104], [zLx + zw / 2, ay - 12]) : pt([xs[2] + 62, cy[2]], [zLx, ay + 6]), G, gL],
+          [pt([zLx + zw, ay], [zHx, ay]), C.L, gH], [pt([zHx + zw, ay + 6], [xs[4], cy[4]]), C.H],
+          [pt([xs[4] + 41, cy[4]], [xs[5], cy[5]]), GR], [pt([xs[5] + wD + 3, cy[5]], [xs[6], cy[6]]), GR]
+        ].map(function (l) {
+          var path = K.s("path", { d: l[0], fill: "none" }, svg);
+          return { path: path, len: path.getTotalLength(), color: l[1], glow: l[2] };
+        });
+        ui = { legs: legs, dot: K.s("circle", { r: 4.5, opacity: 0 }, svg), carryDot: K.s("circle", { r: 4, fill: GR, opacity: 0 }, svg),
+               carry: svg.querySelector(".carry"), pred: svg.querySelector(".pred") };
+        if (!K.reduced) paint();
       }
       draw();
+      K.player(el, controlsFor(el), function (dt) { time += dt; paint(); });
       var w = el.clientWidth;
       new ResizeObserver(function () { if (el.clientWidth !== w) { w = el.clientWidth; draw(); } }).observe(el);
     }
@@ -1049,7 +1144,25 @@
 
     // ---------- a window unrolled in time: how the model imagines, and where the gradient is cut ----------
     function timeline(id, cfg) {
-      var el = document.getElementById(id), G = "#3fa56f", GR = "#8b8983", O = "#c2570c";
+      var el = document.getElementById(id), G = "#3fa56f", GR = "#8b8983", O = "#c2570c", ui = null, at = 0, time = 0;
+      var controls = controlsFor(el), box = K.h("div", "", el), read = K.h("div", "fig-read", K.h("div", "fig", el));
+      // imagining: a marker walks along the columns; the text says what the step receives
+      function walk() {
+        var c = ui.cols[at], prev = c - 1;
+        ui.marks.forEach(function (m) { m.setAttribute("x", ui.cx[at] - 28); });
+        read.innerHTML = "Step " + c + ": " + (c <= cfg.ctx ? "a real frame and the action."
+          : "only the action without frames; fed back, also the frame predicted at step " + prev + ".");
+      }
+      function next() { do { at = (at + 1) % ui.cols.length; } while (ui.cols[at] == null); walk(); }
+      // gradient: a dot leaves the loss and goes back as far as the signal reaches
+      function send() {
+        var speed = (ui.cx[ui.n - 1] - ui.cx[0]) / 2.6, d = Math.max(0, time - 0.5) * speed;
+        ui.sig.forEach(function (g) {
+          var far = g.from - g.to, x = g.from - Math.min(d, far), end = d - far;
+          K.set(g.dot, { cx: x, opacity: d <= 0 ? 0 : end < 0 ? 1 : Math.max(0, 1 - end / (speed * 0.5)) });
+        });
+        if (time > 4.4) time = 0;
+      }
       function draw() {
         var W = Math.max(300, el.clientWidth), cols = W < 520 ? cfg.colsNarrow : cfg.cols, n = cols.length;
         var bw = 46, ew = 18, sumw = 0, s = "";
@@ -1059,10 +1172,12 @@
         cols.forEach(function (c) { var w = c == null ? ew : bw; cx.push(x + w / 2); x += w + gap; });
         var hw = function (i) { return cols[i] == null ? ew / 2 : bw / 2; };
         var RH = cfg.grad ? 142 : 160;
+        var marks = [], sig = [];
         cfg.rows.forEach(function (row, ri) {
           var y0 = ri * RH, yb = y0 + (cfg.grad ? 68 : 72);
           s += t(0, y0 + 13, row.label, { size: 12.5, anchor: "start", weight: 600, plain: true });
-          if (!cfg.grad) {                                  // "8 real frames" / "24 imagined frames" brackets
+          if (!cfg.grad) {                                  // the marker, then the "8 real frames" / "24 imagined frames" brackets
+            marks.push(yb - 36);
             var grp = function (from, to, text) {
               var a = -1, b = -1;
               cols.forEach(function (c, i) { if (c != null && c >= from && c <= to) { if (a < 0) a = i; b = i; } });
@@ -1105,6 +1220,7 @@
           if (cfg.grad) {                                   // how far the loss at the last step reaches back
             var tgt = cols.indexOf(cfg.T - row.reach + 1), yl = yb + 38;
             s += arr(cx[n - 1] - 3, yl, cx[tgt] - 21, yl, O);
+            sig.push({ from: cx[n - 1] - 3, to: cx[tgt] - 21, y: yl });
           } else if (row.mode === "fed") {                  // each prediction becomes the next step's frame
             for (var j = 0; j < n - 1; j++) {
               if (cols[j] == null || cols[j] < cfg.ctx) continue;
@@ -1119,9 +1235,33 @@
         });
         var H = cfg.rows.length * RH - (cfg.grad ? 62 : 70);
         H = cfg.rows.length * RH - 10;
-        el.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + cfg.aria + '" ' + NS + ">" + s + "</svg>";
+        box.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + cfg.aria + '" ' + NS + ">" + s + "</svg>";
+        var svg = box.firstChild;
+        ui = { cx: cx, cols: cols, n: n };
+        if (cfg.grad) {
+          ui.sig = sig.map(function (g) { return { from: g.from, to: g.to, dot: K.s("circle", { r: 4.5, cy: g.y, fill: O, opacity: 0 }, svg) }; });
+        } else {
+          ui.marks = marks.map(function (y) {
+            var m = K.s("rect", { y: y, width: 56, height: 100, rx: 6, fill: "#1b1a17", "fill-opacity": 0.06 });
+            svg.insertBefore(m, svg.firstChild);
+            return m;
+          });
+          if (at >= n || cols[at] == null) at = 0;
+          walk();
+        }
       }
       draw();
+      if (cfg.grad) {
+        read.parentNode.remove();
+        K.player(el, controls, function (dt) { time += dt; send(); });
+      } else {
+        var play = K.player(el, controls, function (dt) { time += dt; if (time > 1.5) { time = 0; next(); } });
+        box.addEventListener("pointerdown", function (e) {
+          var b = box.getBoundingClientRect(), x = e.clientX - b.left, best = 0;
+          ui.cx.forEach(function (c, i) { if (ui.cols[i] != null && Math.abs(c - x) < Math.abs(ui.cx[best] - x)) best = i; });
+          at = best; play.stop(); walk();
+        });
+      }
       var w = el.clientWidth;
       new ResizeObserver(function () { if (el.clientWidth !== w) { w = el.clientWidth; draw(); } }).observe(el);
     }
@@ -1139,6 +1279,50 @@
   })();
   </script>
 <script>
+  // a frame slider under each rollout video. The clips run at 8 frames per second and hold the first of
+  // their 32 frames for three extra frames, and the last one for eight.
+  (function () {
+    var K = window.FigKit;
+    function pad(video) { return Math.max(1, Math.min(32, Math.floor(video.currentTime * 8 + 0.01) - 2)); }
+    document.querySelectorAll("figure").forEach(function (fig) {
+      var videos = Array.prototype.slice.call(fig.querySelectorAll("video.roll-video"));
+      if (!videos.length) return;
+      var bar = K.h("div", "fig roll-bar"), row = K.h("div", "fig-controls", bar), label = K.h("span", "", row), btn = K.h("button", "fig-play", row, "Play");
+      var range = K.h("input", "", bar), want = null;
+      btn.type = "button";
+      K.set(range, { type: "range", min: 1, max: 32, step: 1, value: 1, "aria-label": "Frame" });
+      fig.insertBefore(bar, fig.querySelector("figcaption"));
+      function shown() { return videos.filter(function (v) { return v.offsetWidth; })[0] || videos[0]; }
+      function say(n) {
+        range.value = n;
+        label.textContent = n <= 8 ? "Real frame " + n + " of 8" : "Imagined frame " + (n - 8) + " of 24";
+      }
+      function stop(v) { v.dataset.userPaused = "1"; v.pause(); }
+      function seek() {
+        var v = shown(), n = +range.value;
+        stop(v);
+        say(n);
+        want = n;
+        if (v.readyState < 1) { v.preload = "auto"; v.load(); return; }
+        v.currentTime = (n + 2.5) / 8;
+      }
+      range.addEventListener("input", seek);
+      btn.addEventListener("click", function () {
+        var v = shown();
+        want = null;
+        if (v.paused) { delete v.dataset.userPaused; v.muted = true; v.play(); } else stop(v);
+      });
+      videos.forEach(function (v) {
+        v.removeAttribute("controls");              // this bar replaces them
+        v.addEventListener("loadedmetadata", function () { if (want) v.currentTime = (want + 2.5) / 8; });
+        v.addEventListener("play", function () { want = null; btn.textContent = "Pause"; tick(); });
+        v.addEventListener("pause", function () { btn.textContent = "Play"; });
+        function tick() { if (v.paused) return; say(pad(v)); requestAnimationFrame(tick); }
+      });
+      say(1);
+    });
+  })();
+
   // rollout videos: play the one this screen width shows while it is on screen; a click pauses and resumes.
   // Readers who prefer reduced motion get the poster and the browser's own controls.
   (function () {
