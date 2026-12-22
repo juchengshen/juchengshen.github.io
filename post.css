@@ -1,309 +1,171 @@
-/* Project pages: shares the homepage's type, colors and link style. */
-*, *::before, *::after {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
+/* Reading pages (blog list and posts): minimal-website style. */
+@font-face { font-family: "Gelasio"; src: url("assets/fonts/gelasio.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Gelasio"; src: url("assets/fonts/gelasio-italic.woff2") format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
 
 :root {
   --bg: #ffffff;
-  --text: #1a1a1a;
-  --text-light: #666666;
-  --border: #e5e5e5;
-  --panel: #faf9f6;
-  --link: #598be7;
+  --text: #1b1a17;        /* body text */
+  --text-strong: #171614; /* titles and headings */
+  --text-light: #6b6860;  /* captions, meta, footer */
+  --border: #dedbd2;      /* hairlines */
+  --panel: #faf9f6;       /* the one tint: summary, code, thumbnails */
+  --link: #2d5ca8;
+  --link-line: #a9bcdb;   /* link underline at rest */
+  --accent: #c9735a;      /* only the rule under a page title */
+  --serif: "Gelasio", "Georgia", "Noto Serif CJK SC", "Songti SC", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --mono: "SF Mono", Menlo, Consolas, monospace;
+  --measure: 660px;       /* about 75 characters of body text */
+  --gutter: 2rem;
+  --small: 14.5px;        /* captions, tables, meta */
 }
 
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
 html {
-  font-family: -apple-system, BlinkMacSystemFont, ".SFNSText-Regular", "San Francisco", Roboto, "Segoe UI", "Helvetica Neue", "Lucida Grande", Arial, sans-serif;
+  font-family: var(--sans);
   font-size: 19.5px;
   color: var(--text);
   background: var(--bg);
   overflow-y: scroll;
+  -webkit-text-size-adjust: 100%;
 }
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 
-body {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* ---------- Column ---------- */
+.post, footer {
+  max-width: calc(var(--measure) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 1.75rem var(--gutter) 1rem;
 }
-
-a {
-  color: var(--link);
-  text-decoration: none;
-}
-
-a:hover {
-  color: var(--link);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
 .post {
-  max-width: 780px;
-  margin: 0 auto;
-  padding: 1.75rem 2rem 1rem;
-  font-size: 17.5px;
-  line-height: 1.65;
-}
-
-.back {
-  display: inline-block;
-  margin-bottom: 1.75rem;
-  color: var(--text-light);
-  font-size: 0.8rem;
-}
-
-.back:hover {
-  color: var(--text);
-}
-
-h1,
-h2 {
-  font-weight: 600;
-  letter-spacing: -0.005em;
-  line-height: 1.25;
-}
-
-h1 {
-  font-size: 32px;
-  margin-bottom: 0.3rem;
-}
-
-h2 {
-  font-size: 22px;
-  margin: 2rem 0 0.6rem;
-}
-
-.subtitle {
+  font-family: var(--serif);
   font-size: 18px;
-  color: var(--text-light);
-  margin-bottom: 0.8rem;
-  line-height: 1.35;
+  line-height: 1.6;
+  font-variant-numeric: lining-nums proportional-nums; /* old-style 0 and 1 read as o and I in H100, R² = 0 */
+  overflow-wrap: break-word;
 }
 
-.meta {
-  font-size: 0.8rem;
-  line-height: 1.5;
-  margin-bottom: 0.15rem;
+/* ---------- Links ---------- */
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 0.16em; }
+.post p:not(.meta) a, .post li a, .post figcaption a, .post td a {
+  text-decoration: underline;
+  text-decoration-color: var(--link-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+.post p:not(.meta) a:hover, .post li a:hover, .post figcaption a:hover, .post td a:hover { text-decoration-color: currentColor; }
+a:focus-visible, summary:focus-visible, button:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 2px; }
+
+/* ---------- Everything that is not running text is sans ---------- */
+.back, .meta, .post h2, .post h3, .post h4, .post summary, .post table, .post figcaption,
+.table-note, .chart, .variants, .strip, .d4-sub, .chart-key, .blog-venue, footer {
+  font-family: var(--sans);
+  font-variant-numeric: normal;
 }
 
-.meta.venue {
-  font-style: italic;
+/* ---------- Title block ---------- */
+.back { display: inline-block; margin-bottom: 2.2rem; color: var(--text-light); font-size: var(--small); }
+.back:hover { color: var(--text); }
+.post h1 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 42px;
+  line-height: 1.14;
+  letter-spacing: -0.016em;
+  color: var(--text-strong);
+  text-wrap: balance;
+  padding-bottom: 1.15rem;
+  margin-bottom: 1.05rem;
+  border-bottom: 1.5px solid var(--accent);
 }
+.post .subtitle { font-size: 20px; line-height: 1.4; color: var(--text); margin-bottom: 0.8rem; }
+.post .meta { font-size: var(--small); line-height: 1.55; color: var(--text-light); margin-bottom: 0.15rem; }
+.post .meta strong { color: var(--text); font-weight: 600; }
+.hero { display: block; width: 100%; max-width: 440px; height: auto; margin: 1.6rem auto; border-radius: 8px; }
 
-.hero {
-  display: block;
-  width: 100%;
-  max-width: 440px;
-  height: auto;
-  margin: 1.5rem auto;
-  border-radius: 8px;
-}
+/* The opening summary: the only panel in running text. */
+.summary { background: var(--panel); border-radius: 8px; padding: 1rem 1.2rem; margin: 1.5rem 0 0.5rem; }
+.summary > :last-child { margin-bottom: 0; }
 
-.summary {
-  background: var(--panel);
-  border-radius: 8px;
-  padding: 0.9rem 1.1rem;
-  margin-bottom: 0.5rem;
-}
+/* ---------- Text ---------- */
+.post h2, .post h3, .post h4 { font-weight: 600; line-height: 1.3; letter-spacing: -0.005em; color: var(--text-strong); text-wrap: balance; }
+.post h2 { font-size: 21.5px; margin: 2.3rem 0 0.7rem; }
+.post h3 { font-size: 18px; margin: 1.9rem 0 0.5rem; }
+.post h4 { font-size: 16px; margin: 1.5rem 0 0.4rem; }
+.post p { margin-bottom: 0.85rem; }
+.post p.meta { margin-bottom: 0.15rem; }
+.post strong { font-weight: 700; }
+.post ul, .post ol { margin: 0 0 0.9rem 1.25rem; }
+.post li { margin-bottom: 0.4rem; line-height: 1.55; }
+.post ul > li::marker { font-size: 0.85em; }
+sub, sup { font-size: 0.7em; line-height: 0; font-variant-numeric: normal; }
+sub { vertical-align: -0.22em; }
+sup { vertical-align: 0.42em; }
+.equation { margin: 1rem 0; text-align: center; font-style: italic; overflow-x: auto; }
+.equation span { display: block; }
+.post hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
+blockquote { margin: 0 0 1rem; padding-left: 1rem; border-left: 2px solid var(--border); color: var(--text-light); }
 
-.post p {
-  margin-bottom: 0.8rem;
-}
+/* ---------- Figures and video: on white, no card or frame ---------- */
+figure { margin: 1.6rem 0; }
+figure img, figure video { display: block; width: 100%; height: auto; }
+figure.narrow img { max-width: 480px; margin: 0 auto; }
+.post figcaption, .post .table-note { font-size: var(--small); line-height: 1.5; color: var(--text-light); }
+figcaption { margin-top: 0.6rem; }
 
-.post ul {
-  margin: 0 0 0.8rem 1.25rem;
-}
+/* ---------- Tables: hairlines, no box, no vertical rules ---------- */
+.table-wrap { margin: 1.3rem 0; overflow-x: auto; }
+.post table { width: 100%; border-collapse: collapse; font-size: var(--small); line-height: 1.4; font-variant-numeric: tabular-nums lining-nums; }
+.post th, .post td { padding: 0.4rem 1.1rem 0.4rem 0; text-align: left; vertical-align: top; }
+.post th:last-child, .post td:last-child { padding-right: 0; }
+.post th { font-weight: 600; vertical-align: bottom; border-bottom: 1px solid var(--text); }
+.post td { border-bottom: 1px solid var(--border); }
+.post .num { text-align: right; white-space: nowrap; }
+/* The row or column to notice gets the faint tint. Bold would read as "best result". */
+.post tr.strong td, .post td.strong { background: var(--panel); }
+.post table:has(.strong) th, .post table:has(.strong) td { padding-left: 0.6rem; padding-right: 0.6rem; }
+.post .table-note { margin-top: -0.7rem; }
 
-.post li {
-  margin-bottom: 0.3rem;
-}
+/* ---------- Code ---------- */
+.post code { font-family: var(--mono); font-size: 0.84em; font-variant-numeric: normal; }
+.post pre { overflow-x: auto; padding: 0.9rem 1.1rem; background: var(--panel); border-radius: 8px; font-family: var(--mono); font-size: 12px; line-height: 1.55; }
+.post pre code { font-size: inherit; }
 
-figure {
-  margin: 1.25rem 0;
-}
+/* ---------- Blog list ---------- */
+.post .blog-title { margin-bottom: 1.8rem; }
+.blog-entry { display: flex; gap: 1.2rem; align-items: flex-start; margin-bottom: 2rem; }
+.blog-thumb { flex: 0 0 176px; padding-top: 0.25rem; }
+.blog-thumb img { display: block; width: 176px; height: auto; border-radius: 6px; }
+.blog-entry h2 { font-size: 19px; margin: 0 0 0.3rem; }
+.blog-entry h2 a { color: var(--text-strong); }
+.blog-entry h2 a:hover { color: var(--link); }
+.blog-entry p { margin-bottom: 0.3rem; font-size: 16.5px; line-height: 1.5; }
+.post .blog-entry .blog-venue { margin-bottom: 0; font-size: var(--small); font-style: normal; color: var(--text-light); }
 
-figure img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-figure.narrow img {
-  max-width: 480px;
-  margin: 0 auto;
-}
-
-figcaption {
-  margin-top: 0.5rem;
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: var(--text-light);
-}
-
-.equation {
-  margin: 0.9rem 0;
-  text-align: center;
-  font-style: italic;
-  overflow-x: auto;
-}
-
-.equation span {
-  display: block;
-}
-
-.table-wrap {
-  margin: 1.1rem 0;
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  border-top: 1.5px solid var(--text);
-  border-bottom: 1.5px solid var(--text);
-  font-size: 0.75rem;
-  line-height: 1.4;
-}
-
-th,
-td {
-  padding: 0.35rem 0.6rem;
-  text-align: left;
-  vertical-align: top;
-}
-
-th {
-  font-weight: 700;
-  border-bottom: 1px solid var(--text);
-}
-
-tbody tr + tr td {
-  border-top: 1px solid var(--border);
-}
-
-.num {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.strong {
-  background: var(--panel);
-}
-
-.table-note {
-  margin-top: -0.6rem;
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: var(--text-light);
-}
-
-pre {
-  overflow-x: auto;
-  padding: 0.8rem 1rem;
-  background: var(--panel);
-  border-radius: 8px;
-  font-family: Menlo, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.blog-title {
-  margin-bottom: 1.5rem;
-}
-
-.blog-entry {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  margin-bottom: 1.5rem;
-}
-
-.blog-thumb {
-  flex: 0 0 176px;
-}
-
-.blog-thumb img {
-  display: block;
-  width: 176px;
-  height: auto;
-  border-radius: 6px;
-}
-
-.blog-entry h2 {
-  margin: 0 0 0.25rem;
-}
-
-.blog-entry p {
-  margin-bottom: 0.25rem;
-  font-size: 0.8rem;
-  line-height: 1.45;
-}
-
-.blog-entry .blog-venue {
-  margin-bottom: 0;
-  font-style: italic;
-  color: var(--text-light);
-}
-
-footer {
-  max-width: 780px;
-  margin: 1.5rem auto 0;
-  padding: 1rem 2rem 2rem;
-  text-align: center;
-  color: var(--text-light);
-  font-size: 0.8rem;
-  border-top: 1px solid var(--border);
-}
+/* ---------- Footer ---------- */
+footer { margin-top: 2rem; padding-top: 0; padding-bottom: 2rem; font-size: 13.5px; color: var(--text-light); }
+footer::before { content: ""; display: block; border-top: 1px solid var(--border); margin-bottom: 1rem; }
 
 @media (max-width: 600px) {
-  html {
-    font-size: 16px;
-  }
-
-  .post {
-    padding: 1rem 1.25rem;
-    font-size: 16px;
-  }
-
-  h1 {
-    font-size: 25px;
-  }
-
-  h2 {
-    font-size: 17px;
-  }
-
-  .subtitle {
-    font-size: 16px;
-  }
-
-  th,
-  td {
-    padding: 0.35rem;
-  }
-
-  .blog-entry {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
-  }
-
-  .blog-thumb {
-    flex: none;
-    max-width: 100%;
-  }
-
-  .blog-thumb img {
-    width: 240px;
-    max-width: 100%;
-  }
-
-  .blog-entry p {
-    font-size: 16px;
-  }
-
-  footer {
-    padding: 1rem 1.25rem 2rem;
-  }
+  :root { --gutter: 1.25rem; --small: 13.5px; }
+  html { font-size: 16px; }
+  .post { padding-top: 1rem; font-size: 17px; }
+  .back { margin-bottom: 1.2rem; padding: 0.5rem 0; }
+  .post h1 { font-size: 31px; }
+  .post .subtitle { font-size: 18px; }
+  .post h2 { font-size: 20px; }
+  .post h3 { font-size: 17.5px; }
+  .summary { padding: 0.9rem 1rem; }
+  .post th, .post td { padding-right: 0.7rem; }
+  .post th:last-child, .post td:last-child { padding-right: 0; }
+  .blog-entry { flex-direction: column; gap: 0.6rem; }
+  .blog-thumb { flex: none; max-width: 100%; padding-top: 0; }
+  .blog-thumb img { width: 240px; max-width: 100%; }
+  .post .blog-entry h2 { font-size: 18.5px; }
+}
+@media print {
+  .back, video { display: none; }
+  .post { max-width: none; }
 }
