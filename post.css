@@ -9,8 +9,9 @@
   --text-light: #6b6860;  /* captions, meta, footer */
   --border: #dedbd2;      /* hairlines */
   --panel: #faf9f6;       /* the one tint: summary, code, thumbnails */
-  --link: #2d5ca8;
-  --link-line: #a9bcdb;   /* link underline at rest */
+  --link: #598be7;
+  --link-line: #bcd0f5;   /* link underline at rest */
+  --control: #2d5ca8;     /* Play button and sliders in figures */
   --accent: #c9735a;      /* only the rule under a page title */
   --serif: "Gelasio", "Georgia", "Noto Serif CJK SC", "Songti SC", serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -132,14 +133,14 @@ figcaption { margin-top: 0.6rem; }
 }
 .fig button:hover { color: var(--text); }
 .fig button[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--text); }
-.fig .fig-play { margin-left: auto; min-width: 3.2em; text-align: right; color: var(--link); }
+.fig .fig-play { margin-left: auto; min-width: 3.2em; text-align: right; color: var(--control); }
 .fig-key { display: flex; flex-wrap: wrap; gap: 0.15rem 1.1rem; margin-top: 0.6rem; color: var(--text-light); }
 .fig-key span { display: inline-flex; align-items: center; gap: 0.4rem; }
 .fig-key i { display: inline-block; width: 0.75em; height: 0.75em; border-radius: 2px; }
 .fig-read { min-height: 1.45em; margin-top: 0.6rem; font-variant-numeric: tabular-nums; }
 .fig-read i, .fig label i { font-family: var(--serif); }
-.fig input[type="range"] { width: 100%; height: 1.6rem; margin: 0; accent-color: var(--link); cursor: pointer; }
-.fig input[type="range"]:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+.fig input[type="range"] { width: 100%; height: 1.6rem; margin: 0; accent-color: var(--control); cursor: pointer; }
+.fig input[type="range"]:focus-visible { outline: 2px solid var(--control); outline-offset: 2px; border-radius: 2px; }
 
 /* ---------- Tables: hairlines, no box, no vertical rules ---------- */
 .table-wrap { margin: 1.3rem 0; overflow-x: auto; }
@@ -165,8 +166,7 @@ figcaption { margin-top: 0.6rem; }
 .blog-thumb { flex: 0 0 176px; padding-top: 0.25rem; }
 .blog-thumb img { display: block; width: 176px; height: auto; border-radius: 6px; }
 .blog-entry h2 { font-size: 19px; margin: 0 0 0.3rem; }
-.blog-entry h2 a { color: var(--text-strong); }
-.blog-entry h2 a:hover { color: var(--link); }
+.blog-entry h2 a { color: var(--link); }
 .blog-entry p { margin-bottom: 0.3rem; font-size: 16.5px; line-height: 1.5; }
 .post .blog-entry .blog-venue { margin-bottom: 0; font-size: var(--small); font-style: normal; color: var(--text-light); }
 
