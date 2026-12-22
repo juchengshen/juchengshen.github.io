@@ -494,7 +494,7 @@ footer {
   --text-strong: #171614;
   --text-light: #6b6860;
   --border: #dedbd2;
-  --link: #2d5ca8;
+  --link: #598be7;
 }
 h2, .pub-title, .news-heading { color: var(--text-strong); }
 .news-heading strong { font-weight: 600; }
