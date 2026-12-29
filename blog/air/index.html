@@ -7,7 +7,7 @@
   <meta name="description" content="A shared-weight recurrent Transformer can develop two distinct roles when one update receives the input and the other does not.">
   <link rel="icon" href="../../favicon.ico?v=20261103-1" sizes="16x16 32x32 48x48">
   <link rel="icon" href="../../favicon.svg?v=20261103-1" type="image/svg+xml" sizes="any">
-  <link rel="stylesheet" href="../../post.css?v=20261222-3">
+  <link rel="stylesheet" href="../../post.css?v=20261228-1">
 </head>
 <body>
   <main class="post">
@@ -18,15 +18,29 @@
     <p class="meta"><strong>Jucheng Shen*</strong>, <a href="https://www.linkedin.com/in/barbara-su-966314268/" target="_blank" rel="noopener noreferrer">Barbara Su*</a>, <a href="https://akyrillidis.github.io/about/" target="_blank" rel="noopener noreferrer">Anastasios Kyrillidis</a> &nbsp;<span style="color: var(--text-light)">* equal contribution</span></p>
     <p class="meta venue">NeurIPS 2026 | <a href="https://arxiv.org/abs/2605.17811" target="_blank" rel="noopener noreferrer">paper</a> | <a href="https://github.com/juchengshen/air" target="_blank" rel="noopener noreferrer">code</a></p>
 
+    <details class="toc" id="toc">
+      <summary>Contents</summary>
+      <nav aria-label="Contents"><ol>
+        <li><a href="#question">The question<b class="status">Answered</b></a></li>
+        <li><a href="#testbed">A minimal testbed</a></li>
+        <li><a href="#states">Two different-looking states</a></li>
+        <li><a href="#signal">The signal that matters</a></li>
+        <li><a href="#attention">Local and global attention</a></li>
+        <li><a href="#dependence">The two states depend on each other</a></li>
+        <li><a href="#scope">What this does and does not show</a></li>
+      </ol></nav>
+    </details>
+    <script src="../../assets/js/toc.js?v=20261228-1"></script>
+
     <img class="hero" src="../../assets/img/thumb-air.svg" width="440" height="275" alt="One shared model: with input injected it keeps some cells undecided; without input it commits to every cell.">
 
     <p class="summary"><strong>TL;DR:</strong> We reuse one Transformer to update two latent states, and only one of the updates sees the input. That single difference is enough for the two states to take on distinct roles. One always holds a complete candidate answer; the other keeps some positions undecided and attends more locally.</p>
 
-    <h2>The question</h2>
+    <h2 id="question">The question<b class="status">Answered</b></h2>
     <p>Recurrent reasoning models such as <a href="https://arxiv.org/abs/2506.21734" target="_blank" rel="noopener noreferrer">HRM</a> and <a href="https://arxiv.org/abs/2510.04871" target="_blank" rel="noopener noreferrer">TRM</a> keep two latent states and update them in turn. HRM uses a separate network for each state, while TRM ties them into a single shared network. That raises a simple question: <em>when the same model updates both states, does it learn two different jobs, or does it just process both states in the same way?</em></p>
     <p>The answer tests whether specialization needs separate parameters at all, or whether one shared computation can specialize once it can tell which state it is updating.</p>
 
-    <h2>A minimal testbed</h2>
+    <h2 id="testbed">A minimal testbed</h2>
     <p>We study this in <strong>Asymmetric Input Recurrence (AIR)</strong>. It keeps two latent states, <i>z</i><sub>H</sub> and <i>z</i><sub>L</sub>, and one Transformer <i>f</i> with one set of parameters &theta;. The only built-in difference between the updates is whether the encoded input <i>x&#771;</i> is added:</p>
     <p class="equation">
       <span>L-update: &nbsp;<i>z</i><sub>L</sub> &larr; <i>f</i>(<i>z</i><sub>L</sub> + <i>z</i><sub>H</sub> + <i>x&#771;</i>; &theta;)</span>
@@ -38,7 +52,7 @@
       <figcaption>The AIR testbed: one cycle of six sub-steps. The same Transformer is reused with the input for L-updates and without it for H-updates. The small grids are schematic.</figcaption>
     </figure>
 
-    <h2>Two different-looking states</h2>
+    <h2 id="states">Two different-looking states</h2>
     <p>To see what each state holds, we decode both at every sub-step with the output head used at test time, on Sudoku-Extreme and on Maze. The same split appears in all five independently trained checkpoints per task:</p>
     <ul>
       <li><i>z</i><sub>H</sub> is <strong>fully committed</strong>: it always decodes to a complete candidate, even when that candidate is wrong.</li>
@@ -58,7 +72,7 @@
       <figcaption>The symmetric control, with input in both updates. <i>z</i><sub>L</sub> no longer shows undecided cells.</figcaption>
     </figure>
 
-    <h2>The signal that matters</h2>
+    <h2 id="signal">The signal that matters</h2>
     <p>Our hypothesis is that the shared model needs a way to tell which state it is updating. To test it, we vary how many copies of the input each update receives.</p>
     <div class="table-wrap">
       <table>
@@ -76,21 +90,21 @@
     <p>On Sudoku the effect is clear: all 12 asymmetric-versus-symmetric comparisons stay significant after Holm correction. Maze is weaker: the average moves in the same direction, but only one of the 12 comparisons survives correction. The best AIR variants are comparable to the two-network HRM baseline, and exceed it on Sudoku, with half of its parameters.</p>
     <p>The signal does not have to be the input. Starting from the symmetric model, a learned level token that is prepended, attended to, and then stripped raises Sudoku accuracy from 52.07% to 58.23%. Adding the same identity information element-wise to every token shows no detected improvement (50.91%). What seems to matter is a clear, separable signal of which state is being updated.</p>
 
-    <h2>Local and global attention</h2>
+    <h2 id="attention">Local and global attention</h2>
     <p>The split also shows up in attention. L-updates attend more locally than H-updates on both tasks. On Sudoku, at the deepest layer and for control query cells, L places about 47% more attention mass than H on the cells that share a row, column, or box with the query. On Sudoku, L also puts extra attention on currently violated cells in deeper layers; on Maze, this extra attention is explained by locality alone.</p>
     <figure>
       <div class="fig" id="fig-attention"><noscript><img src="../../assets/img/posts/air/attention.webp" width="1300" height="626" loading="lazy" alt="Two Sudoku attention heatmaps for the same query cell. L-mode concentrates strongly on the query cell and its neighbors; H-mode is spread across the board."></noscript></div>
       <figcaption>Attention from one query cell in a Sudoku puzzle. The L-update places roughly 0.81 of its mass in the query's neighborhood, counting the query cell itself, against 0.24 for the H-update. Cell values are read back from the paper's heatmap, so they are approximate.</figcaption>
     </figure>
 
-    <h2>The two states depend on each other</h2>
+    <h2 id="dependence">The two states depend on each other</h2>
     <p>We also freeze one state and count how many decoded tokens change in the other. Freezing either state collapses final accuracy to 0% on both tasks, compared with 55.1% on Sudoku and 71.0% on Maze on the same puzzles when nothing is frozen. The other state's response depends on the task:</p>
     <ul>
       <li><strong>Sudoku:</strong> freezing <i>z</i><sub>H</sub> cuts total content changes in <i>z</i><sub>L</sub> from 1258.2 to 239.5. Freezing <i>z</i><sub>L</sub> has a seed-dependent effect on <i>z</i><sub>H</sub>.</li>
       <li><strong>Maze:</strong> freezing either state increases changes in the other, from 1345.8 to 5277.1 for <i>z</i><sub>L</sub> (with substantial variation across seeds) and from 871.9 to 2400.0 for <i>z</i><sub>H</sub>.</li>
     </ul>
 
-    <h2>What this does and does not show</h2>
+    <h2 id="scope">What this does and does not show</h2>
     <p>These results suggest that specialization does not require separate parameters. It requires a clear signal of which state is being updated, which can come from asymmetric input or from a separable level token.</p>
     <p>The evidence has clear limits. We study two synthetic, fully observable grid tasks with a 4-layer Transformer and a one-step gradient, so this is not a claim of universality. The terms "fully committed" and "partially committed" describe how decoded states look, not what computation each state performs, and attention is only a partial view of that computation. A natural next step is to apply the same diagnostics to stronger two-state recurrent reasoners.</p>
 

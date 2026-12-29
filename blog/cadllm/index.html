@@ -7,7 +7,7 @@
   <meta name="description" content="CadLLM is a training-free controller that uses a diffusion LLM's own confidence to speed up decoding with competitive accuracy.">
   <link rel="icon" href="../../favicon.ico?v=20261103-1" sizes="16x16 32x32 48x48">
   <link rel="icon" href="../../favicon.svg?v=20261103-1" type="image/svg+xml" sizes="any">
-  <link rel="stylesheet" href="../../post.css?v=20261222-3">
+  <link rel="stylesheet" href="../../post.css?v=20261228-1">
   <style>
     .fig-policies { margin: 0.5rem 0 1rem; }
     .fig-policies > div { display: grid; grid-template-columns: 8.2em 1fr 3em; align-items: center; gap: 0.8rem; padding: 0.2rem 0; }
@@ -26,15 +26,28 @@
     <p class="meta"><strong>Jucheng Shen</strong>, <a href="https://www.linkedin.com/in/gauravsarkar7888/" target="_blank" rel="noopener noreferrer">Gaurav Sarkar</a>, <a href="https://sites.google.com/view/hey-yeonju" target="_blank" rel="noopener noreferrer">Yeonju Ro</a>, <a href="https://www.linkedin.com/in/sharathnittursridhar/" target="_blank" rel="noopener noreferrer">Sharath Nittur Sridhar</a>, <a href="https://www.ece.utexas.edu/people/faculty/atlas-wang" target="_blank" rel="noopener noreferrer">Zhangyang Wang</a>, <a href="https://www.cs.utexas.edu/~akella/" target="_blank" rel="noopener noreferrer">Aditya Akella</a>, <a href="https://ksouvik52.github.io/" target="_blank" rel="noopener noreferrer">Souvik Kundu</a></p>
     <p class="meta venue">Findings of ACL 2026 | <a href="https://aclanthology.org/2026.findings-acl.478/" target="_blank" rel="noopener noreferrer">paper</a> | <a href="https://github.com/juchengshen/CadLLM" target="_blank" rel="noopener noreferrer">code</a></p>
 
+    <details class="toc" id="toc">
+      <summary>Contents</summary>
+      <nav aria-label="Contents"><ol>
+        <li><a href="#slow">Why decoding is slow</a></li>
+        <li><a href="#confidence">Confidence is not uniform</a></li>
+        <li><a href="#policies">One signal, four policies</a></li>
+        <li><a href="#results">Results</a></li>
+        <li><a href="#ablation">What each policy contributes</a></li>
+        <li><a href="#limits">Limitations</a></li>
+      </ol></nav>
+    </details>
+    <script src="../../assets/js/toc.js?v=20261228-1"></script>
+
     <img class="hero" src="../../assets/img/thumb-cadllm.svg" width="440" height="275" alt="A controller reads the model's confidence and sets the decoding block size: large when confident, small when not.">
 
     <p class="summary"><strong>TL;DR:</strong> Diffusion LLMs already report how confident they are in each token. CadLLM uses that signal to spend compute where the model is still uncertain and save it where predictions have settled. It needs no retraining, and it improves throughput by 1.1&ndash;2.28&times; over the Fast-dLLM threshold baseline on LLaDA with competitive accuracy.</p>
 
-    <h2>Why decoding is slow</h2>
+    <h2 id="slow">Why decoding is slow</h2>
     <p>An autoregressive language model produces tokens in a single left-to-right pass. A masked diffusion LLM instead refines a noisy sequence over many denoising steps, and this repeated refinement can make token generation much slower.</p>
     <p><a href="https://arxiv.org/abs/2505.22618" target="_blank" rel="noopener noreferrer">Fast-dLLM</a> speeds this up by unmasking, in parallel, every position whose confidence clears a threshold. But its plan is static: fixed block sizes, a fixed number of steps per block, fixed sampling breadth, and a fixed commit threshold.</p>
 
-    <h2>Confidence is not uniform</h2>
+    <h2 id="confidence">Confidence is not uniform</h2>
     <p>A static plan would be fine if every part of a sequence were equally hard, but it is not. Within a block, confidence usually starts high, stays nearly flat, and drops in the last few steps. Across blocks, some are confident from the start while others stay less certain throughout. A fixed schedule therefore over-refines easy blocks and under-serves harder ones.</p>
     <figure>
       <div class="fig" id="fig-confidence"><noscript><img src="../../assets/img/posts/cadllm/confidence.webp" width="1500" height="445" loading="lazy" alt="Three heatmaps of mean token confidence by block and step for GSM8K, HumanEval and MBPP. Confidence varies clearly across blocks and steps."></noscript></div>
@@ -47,7 +60,7 @@
       <figcaption>Softmax latency against vocabulary size.</figcaption>
     </figure>
 
-    <h2>One signal, four policies</h2>
+    <h2 id="policies">One signal, four policies</h2>
     <p>After each forward pass, CadLLM reads the model's confidence and feeds it back into a closed-loop controller. That single signal, together with generation progress, drives four decisions:</p>
     <div class="table-wrap">
       <table>
@@ -72,7 +85,7 @@
     </p>
     <p>This simplicity is deliberate. It isolates the benefit of adaptivity itself and adds only a multiply-add per policy per block at inference time.</p>
 
-    <h2>Results</h2>
+    <h2 id="results">Results</h2>
     <p>We compare against both Fast-dLLM variants on LLaDA, on a single NVIDIA H100.</p>
     <div class="table-wrap">
       <table>
@@ -94,7 +107,7 @@
     <p class="table-note">Each cell shows accuracy, tokens per second, and improvement relative to the threshold baseline at the same generation length.</p>
     <p>CadLLM also reaches 1.1&ndash;1.4&times; gains on DREAM across the same four benchmarks. It works with both prefix-only and dual KV caching.</p>
 
-    <h2>What each policy contributes</h2>
+    <h2 id="ablation">What each policy contributes</h2>
     <p>Turning policies off one at a time on GSM8K shows that they play different roles:</p>
     <div class="table-wrap">
       <table>
@@ -119,7 +132,7 @@
       <li><strong>Vocabulary</strong> mainly protects accuracy, with little effect on throughput.</li>
     </ul>
 
-    <h2>Limitations</h2>
+    <h2 id="limits">Limitations</h2>
     <p>Results can remain sensitive to a few hyperparameters that may need careful tuning, so automated search is a natural next step. The linear rules are also intentionally minimal, and learned policies could tighten the trade-off between efficiency and quality further.</p>
 
     <h2>Citation</h2>

@@ -160,6 +160,27 @@ figcaption { margin-top: 0.6rem; }
 .post pre { overflow-x: auto; padding: 0.9rem 1.1rem; background: var(--panel); border-radius: 8px; font-family: var(--mono); font-size: 12px; line-height: 1.55; }
 .post pre code { font-size: inherit; }
 
+/* ---------- Side contents (assets/js/toc.js) and question status ---------- */
+.status { margin-left: 0.7em; font-family: var(--sans); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--text-light); padding: 0.1em 0.5em; border: 1px solid #b9b5aa; border-radius: 4px; }
+.status.open { border-style: dashed; }
+.toc { margin: 1.2rem 0 0; font-family: var(--sans); font-size: var(--small); line-height: 1.4; }
+.toc summary { cursor: pointer; font-weight: 600; }
+.post .toc ol { list-style: none; margin: 0; }
+.post .toc nav { margin-top: 0.6rem; }
+.post .toc li { margin: 0 0 0.45rem; line-height: 1.4; }
+.post .toc li ol { margin: 0.45rem 0 0.7rem 0.9rem; }
+.post .toc a { color: var(--text-light); text-decoration: none; }
+.post .toc a:hover { color: var(--text); }
+.post .toc a[aria-current] { color: var(--text-strong); font-weight: 600; }
+.post h2[id], .post h3[id] { scroll-margin-top: 1.5rem; }
+@media (min-width: 1180px) {
+  .toc { position: fixed; top: 6.2rem; left: calc(50% - var(--measure) / 2 - 252px); width: 208px; max-height: calc(100vh - 7.2rem); margin: 0; overflow-y: auto; font-size: 13px; }
+  .toc summary { display: none; }
+  .post .toc nav { margin: 0; }
+  .toc .status { display: table; margin: 0.2rem 0 0; font-size: 11px; }
+}
+@media print { .toc { display: none; } }
+
 /* ---------- Blog list ---------- */
 .post .blog-title { margin-bottom: 1.8rem; }
 .blog-entry { display: flex; gap: 1.2rem; align-items: flex-start; margin-bottom: 2rem; }
