@@ -39,7 +39,15 @@
     </details>
     <script src="../../assets/js/toc.js?v=20261228-1"></script>
 
-    <img class="hero" src="../../assets/img/thumb-cadllm.svg" width="440" height="275" alt="A controller reads the model's confidence and sets the decoding block size: large when confident, small when not.">
+    <figure id="video-abstract">
+      <video autoplay loop muted playsinline controls preload="metadata" width="1920" height="1080" poster="../../assets/img/posts/cadllm/video-abstract-poster.jpg?v=20261230-1" aria-label="Silent 40-second animation. With a fixed plan, a diffusion LLM commits one token per step, so 256 tokens take 256 steps. Measured confidence differs across blocks and steps on GSM8K, HumanEval and MBPP. CadLLM reads the confidence at every step and sets block size, steps, vocabulary and threshold; the run drawn here uses simulated token confidences. On GSM8K it averages 65.8 steps per problem instead of 256, with 78.01 percent accuracy in both cases. On LLaDA it is 1.14 to 2.28 times as fast as Fast-dLLM with a threshold."><source src="../../assets/img/posts/cadllm/video-abstract.mp4?v=20261230-1" type="video/mp4"></video>
+      <figcaption>Video abstract</figcaption>
+    </figure>
+    <script>
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        var va = document.querySelector("#video-abstract video"); va.removeAttribute("autoplay"); va.pause();
+      }
+    </script>
 
     <p class="summary"><strong>TL;DR:</strong> Diffusion LLMs already report how confident they are in each token. CadLLM uses that signal to spend compute where the model is still uncertain and save it where predictions have settled. It needs no retraining, and it improves throughput by 1.1&ndash;2.28&times; over the Fast-dLLM threshold baseline on LLaDA with competitive accuracy.</p>
 
