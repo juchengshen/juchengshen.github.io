@@ -32,7 +32,15 @@
     </details>
     <script src="../../assets/js/toc.js?v=20261228-1"></script>
 
-    <img class="hero" src="../../assets/img/thumb-air.svg" width="440" height="275" alt="One shared model: with input injected it keeps some cells undecided; without input it commits to every cell.">
+    <figure id="video-abstract">
+      <video autoplay loop muted playsinline controls preload="metadata" width="1920" height="1080" poster="../../assets/img/posts/air/video-abstract-poster.jpg?v=20261230-1" aria-label="Silent 36-second animation. One Transformer updates two states, and only the L-update sees the input. Over 96 sub-steps on one Sudoku puzzle, z_H never has an undecided cell while z_L keeps up to 20. With symmetric input the undecided cells disappear. In one attention example, the L-update puts 0.81 of its attention in the query's row, column and box, the H-update 0.24. On Sudoku, asymmetric input solves 59.1 percent of puzzles, symmetric input 51.5 and HRM 55.0."><source src="../../assets/img/posts/air/video-abstract.mp4?v=20261230-1" type="video/mp4"></video>
+      <figcaption>Video abstract, 36 seconds, no sound. The boards are real: one Sudoku puzzle, decoded at all 96 sub-steps. The heights in the attention scene are read back from the paper's heatmap, so they are approximate.</figcaption>
+    </figure>
+    <script>
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        var va = document.querySelector("#video-abstract video"); va.removeAttribute("autoplay"); va.pause();
+      }
+    </script>
 
     <p class="summary"><strong>TL;DR:</strong> We reuse one Transformer to update two latent states, and only one of the updates sees the input. That single difference is enough for the two states to take on distinct roles. One always holds a complete candidate answer; the other keeps some positions undecided and attends more locally.</p>
 
