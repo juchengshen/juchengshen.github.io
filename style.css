@@ -5,6 +5,12 @@
   box-sizing: border-box;
 }
 
+/* Inter, self-hosted (SIL Open Font License, see assets/fonts/Inter-LICENSE.txt) */
+@font-face { font-family: "Inter"; src: url("assets/fonts/inter.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("assets/fonts/inter-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("assets/fonts/inter-semibold.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("assets/fonts/inter-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+
 /* Theme variables */
 :root {
   --bg: #ffffff;
@@ -16,7 +22,7 @@
 
 /* Base */
 html {
-  font-family: -apple-system, BlinkMacSystemFont, ".SFNSText-Regular", "San Francisco", Roboto, "Segoe UI", "Helvetica Neue", "Lucida Grande", Arial, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, ".SFNSText-Regular", "San Francisco", Roboto, "Segoe UI", "Helvetica Neue", "Lucida Grande", Arial, sans-serif;
   font-size: 19.5px;
   line-height: 1.4;
   color: var(--text);
@@ -278,7 +284,7 @@ hr {
 
 /* Publications */
 .pub-note {
-  font-size: 0.7rem;
+  font-size: 14px;
   font-weight: normal;
   font-style: italic;
   color: var(--text-light);
@@ -310,6 +316,7 @@ hr {
 
 .pub-authors {
   font-size: 0.8rem;
+  line-height: 1.5;
   color: var(--text-light);
   margin-bottom: 0.2rem;
 }
@@ -505,7 +512,7 @@ hr { border-top-color: var(--border); margin: 1.5rem 0 1.3rem; }
 a:focus-visible, summary:focus-visible, button:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 2px; }
 
 /* The footer lines up with the main column instead of the window. */
-footer { max-width: 800px; padding: 0 2rem 2rem; border-top: 0; text-align: left; font-size: 13.5px; }
+footer { max-width: 800px; padding: 0 2rem 2rem; border-top: 0; text-align: left; font-size: 14px; }
 footer::before { content: ""; display: block; border-top: 1px solid var(--border); margin-bottom: 1rem; }
 @media (min-width: 1131px) {
   footer { transform: translateX(3rem); }
