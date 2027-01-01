@@ -218,7 +218,77 @@
     K.onWidth(stage, draw);
   }
 
-  /* ---------- 3. The controller ---------- */
+  /* ---------- 3. Calibrating on one question (OSDT) ---------- */
+  function oneShot(root) {
+    var DATA = window.OSDT_DATA, NAMES = Object.keys(DATA), sets = {};
+    /* Decode one dataset: confidence rows, and the thresholds each row gives, min(confidence, cap) * (1 - slack). */
+    function load(name) {
+      if (sets[name]) return sets[name];
+      var d = DATA[name], rows = [], th = [], i, r, c;
+      for (i = 0; i < d.v.length; i += d.n) {
+        r = [];
+        for (c = 0; c < d.n; c++) { var k = d.v.charCodeAt(i + c); r.push((k > 92 ? k - 36 : k - 35) / 80); }
+        rows.push(r);
+        th.push(r.map(function (v) { return Math.min(v, d.cap) * (1 - d.slack); }));
+      }
+      return (sets[name] = { rows: rows, th: th, n: d.n, unit: name === "GPQA" ? "step" : "block" });
+    }
+    var controls = h("div", "fig-controls", root), name = NAMES[0], pick = 0, clock = 0, width = 0, ui = null;
+    K.choices(controls, "Dataset", NAMES, function (i) { name = NAMES[i]; pick = 0; clock = 0; draw(width); });
+    var stage = h("div", "plot", root), read = h("div", "fig-read", root), range = h("input", "", root);
+    K.set(range, { type: "range", min: 1, step: 1, "aria-label": "Question used for calibration" });
+    function draw(w) {
+      width = w;
+      var D = load(name), W = Math.max(w, 280), L = 40, R = 8, T = 26, ph = 210, H = T + ph + 42, pw = W - L - R, n = D.n;
+      stage.innerHTML = "";
+      range.max = D.rows.length;
+      function X(i) { return L + pw * i / (n - 1); }
+      function Y(v) { return T + ph * (1 - v); }
+      var cv = h("canvas", "", stage), dpr = Math.min(window.devicePixelRatio || 1, 2), ctx = cv.getContext("2d");
+      cv.width = W * dpr; cv.height = H * dpr;
+      ctx.scale(dpr, dpr);
+      ctx.strokeStyle = C.grey; ctx.lineWidth = 1; ctx.lineJoin = "bevel"; ctx.globalAlpha = K.clip(22 / D.rows.length, 0.03, 0.14);
+      D.rows.forEach(function (r) {
+        ctx.beginPath();
+        r.forEach(function (v, i) { ctx[i ? "lineTo" : "moveTo"](X(i), Y(v)); });
+        ctx.stroke();
+      });
+      var g = s("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Confidence curves of all " + D.rows.length + " " + name + " questions, with the curve of the calibration question and the thresholds it gives. The thresholds barely change from one calibration question to another." }, stage);
+      function text(x, y, str, anchor) { return s("text", { x: x, y: y, "text-anchor": anchor || "start", "font-size": 12.5, fill: C.grey }, g, str); }
+      text(0, 12, "Confidence");
+      [0, 0.25, 0.5, 0.75, 1].forEach(function (v) {
+        s("line", { x1: L, x2: L + pw, y1: Y(v), y2: Y(v), stroke: v ? C.line : C.ink, "stroke-width": v ? 0.7 : 1 }, g);
+        text(L - 7, Y(v) + 4.5, String(v), "end");
+      });
+      var every = n > 64 ? 32 : n > 16 ? 8 : 4;
+      for (var i = 0; i < n; i += every) text(X(i), T + ph + 18, String(i), "middle");
+      text(L + pw, T + ph + 36, D.unit, "end");
+      var line = s("path", { fill: "none", stroke: C.Ltext, "stroke-width": 2, "stroke-linejoin": "round" }, g);
+      var thr = s("path", { fill: "none", stroke: C.H, "stroke-width": 2, "stroke-dasharray": "5 3", "stroke-linejoin": "round" }, g);
+      ui = { D: D, line: line, thr: thr, path: function (r) { return r.map(function (v, i) { return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); }).join(""); } };
+      paint();
+    }
+    function paint() {
+      var D = ui.D, t = D.th[pick], sum = 0;
+      D.th.forEach(function (o) { for (var i = 0; i < D.n; i++) sum += Math.abs(o[i] - t[i]); });
+      ui.line.setAttribute("d", ui.path(D.rows[pick]));
+      ui.thr.setAttribute("d", ui.path(t));
+      range.value = pick + 1;
+      read.textContent = "Calibrated on question " + (pick + 1) + " of " + D.rows.length.toLocaleString("en-US") + ": thresholds differ from the other questions' by " + (sum / D.n / (D.rows.length - 1)).toFixed(3) + " on average";
+    }
+    range.addEventListener("input", function () { play.stop(); pick = range.value - 1; paint(); });
+    h("div", "fig-key", root, '<span><i style="background:#cfccc4"></i>every question</span><span><i style="background:' + C.Ltext + '"></i>calibration question</span><span><i style="background:' + C.H + '"></i>thresholds it gives</span>');
+    var play = K.player(root, controls, function (dt) {
+      clock += dt;
+      if (clock < 0.8) return;
+      clock = 0;
+      pick = (pick + 1) % ui.D.rows.length;
+      paint();
+    });
+    K.onWidth(stage, draw);
+  }
+
+  /* ---------- 4. The controller ---------- */
   /* Rules and ranges: Section 3, Algorithm 1 and the LLaDA hyperparameter table of the paper.
      The phase and confidence factors of V follow llada/cadllm_generate.py in the released code. */
   var B = [4, 64], S = [24, 90], V = [35, 1000], TAU = [0.4, 0.85], V0 = 100, N = 256;
@@ -314,5 +384,6 @@
 
   confidence(document.getElementById("fig-confidence"));
   latency(document.getElementById("fig-latency"));
+  oneShot(document.getElementById("fig-osdt"));
   controller(document.getElementById("fig-controller"));
 })();
