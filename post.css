@@ -157,8 +157,14 @@ figcaption { margin-top: 0.6rem; }
 
 /* ---------- Code ---------- */
 .post code { font-family: var(--mono); font-size: 0.84em; font-variant-numeric: normal; }
-.post pre { overflow-x: auto; padding: 0.9rem 1.1rem; background: var(--panel); border-radius: 8px; font-family: var(--mono); font-size: 12px; line-height: 1.55; }
+.post pre { overflow-x: auto; padding: 0.9rem 1.1rem; background: var(--panel); border-radius: 8px; font-family: var(--mono); font-size: 14px; line-height: 1.55; }
 .post pre code { font-size: inherit; }
+/* Copy button (assets/js/cite.js): on hover or keyboard focus; always there on touch screens. */
+.cite { position: relative; }
+.cite button { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; padding: 7px; border: 0; border-radius: 6px; background: var(--panel); color: var(--text-light); cursor: pointer; transition: opacity 0.15s; }
+.cite button:hover { background: #efede6; color: var(--text); }
+.cite button.done { color: var(--control); }
+@media (hover: hover) { .cite:not(:hover) button:not(:focus-visible, .done) { opacity: 0; } }
 
 /* ---------- Side contents (assets/js/toc.js) and question status ---------- */
 .status { margin-left: 0.7em; font-family: var(--sans); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--text-light); padding: 0.1em 0.5em; border: 1px solid #b9b5aa; border-radius: 4px; }
@@ -216,6 +222,6 @@ footer::before { content: ""; display: block; border-top: 1px solid var(--border
   .fig button { padding: 0.6rem 0 0.4rem; }
 }
 @media print {
-  .back, video { display: none; }
+  .back, video, .cite button { display: none; }
   .post { max-width: none; }
 }
