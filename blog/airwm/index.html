@@ -137,16 +137,8 @@
           <li><a href="#s6">6. A first downstream test</a></li>
           </ol>
         </li>
-        <li><a href="#meaning">What it means</a></li>
-        <li><a href="#paused">Where this stands</a>
-          <ol>
-          <li><a href="#why">Why the loop does not pay off here</a></li>
-          <li><a href="#found">What we found</a></li>
-          <li><a href="#open">What is still interesting<b class="status open">Open</b></a></li>
-          </ol>
-        </li>
+        <li><a href="#paused">Where this stands</a></li>
         <li><a href="#limits">Limitations</a></li>
-        <li><a href="#next">Next steps</a></li>
       </ol></nav>
     </details>
     <script src="../../assets/js/toc.js?v=20261228-1"></script>
@@ -162,24 +154,21 @@
     </script>
 
     <div class="summary">
-      <p><strong>TL;DR:</strong> <a href="../air/">AIR</a> is a recurrent model in which one shared network takes turns updating two latent states, <i>z</i><sub>L</sub> and <i>z</i><sub>H</sub>, and only the update of <i>z</i><sub>L</sub>, the L-update, receives the input. On puzzles, that asymmetry gave the two states different roles. We put AIR inside a world model that predicts video of simulated robots frame by frame, and ask two questions.</p>
+      <p><strong>TL;DR:</strong> <a href="../air/">AIR</a> is a recurrent model in which one shared network takes turns updating two latent states, <i>z</i><sub>L</sub> and <i>z</i><sub>H</sub>, and only the update of <i>z</i><sub>L</sub> receives the input. We put it inside a world model that predicts video of simulated robots frame by frame.</p>
       <p><strong>Do the two roles reappear? Yes.</strong> On all 18 tasks only <i>z</i><sub>H</sub> holds the next-frame prediction, and <i>z</i><sub>L</sub> carries what a frame does not show, such as velocity.</p>
-      <p><strong>Is it a better world model? Not at the same size.</strong> air is as accurate as a plain GRU and as a Transformer trained the same way. Imagining far past its training window, its error stays below the GRU's. A policy trained inside it about doubles its return, as with every other model tested.</p>
+      <p><strong>Is it a better world model? Not at the same size.</strong> It is as accurate as a plain GRU and as a Transformer trained the same way.</p>
       <p><strong>Now:</strong> we are testing whether the same idea helps when the model predicts the next action chunk instead of the next frame (<a href="#paused">Where this stands</a>).</p>
     </div>
     <h2 id="setup">Setup</h2>
-    <p><strong>A world model predicts what an agent will see next from what it has seen and the action it takes.</strong> AIR's evidence came from grid puzzles, where the input is fixed and fully visible. If its two roles come from where the input enters, they should also appear when the input changes at every step and part of the world is hidden. We keep <a href="https://danijar.com/project/dreamer4/" target="_blank" rel="noopener noreferrer">Dreamer&nbsp;4</a>'s frozen tokenizer (from <a href="https://huggingface.co/nicklashansen/dreamer4" target="_blank" rel="noopener noreferrer">Nicklas Hansen's open-source implementation</a>) and replace its Transformer, which attends over a context that grows with every frame, with a recurrent model.</p>
-    <p><strong>AIR keeps two latent states and updates them in turn with one network.</strong> Only the L-update receives the input <i>x</i><sub><i>t</i></sub> (the frame's 16 latent tokens with the action and task token), and the prediction is read from <i>z</i><sub>H</sub>. At each time step the model runs one L-update and one H-update, written (L,&nbsp;H) and called a cycle; the two states are its only memory.</p>
+    <p><strong>A world model predicts what an agent will see next from what it has seen and the action it takes.</strong> On grid puzzles, AIR's two states took different roles because only one of the two updates receives the input. Here we ask whether that still happens when the input changes at every step and part of the world is hidden. We keep <a href="https://danijar.com/project/dreamer4/" target="_blank" rel="noopener noreferrer">Dreamer&nbsp;4</a>'s frozen tokenizer (from <a href="https://huggingface.co/nicklashansen/dreamer4" target="_blank" rel="noopener noreferrer">Nicklas Hansen's open-source implementation</a>) and replace its Transformer with a recurrent model.</p>
+    <p>At each time step the model runs one L-update, which receives the input, and one H-update, which does not. The next frame is read from <i>z</i><sub>H</sub>.</p>
     <figure>
       <div class="fig" id="fig-overview"></div>
-      <figcaption>One network, used for both updates of a time step. A frozen Dreamer&nbsp;4 tokenizer turns each frame into 16 latent tokens, which form the input <i>x</i><sub><i>t</i></sub> with the action and a task token. The next frame's tokens are read from <i>z</i><sub>H</sub> and decoded only to view them; both states are carried to the next step. Frames: one cup-catch episode. Bars: velocity R&sup2; while imagining (Section 2).</figcaption>
+      <figcaption>One network, used for both updates of a time step; both states are carried to the next step. Frames: one cup-catch episode. Bars: velocity R&sup2; while imagining (Section 2).</figcaption>
     </figure>
-    <p>We compare three ways of wiring a step:</p>
-
-    <div class="variants" id="variants"></div>
-    <div class="chart-key v-legend"><span><i class="ln" style="color:#d98a1f"></i><span class="k">frame, action and task (<i>x</i><sub><i>t</i></sub>)</span></span><span><i class="ln" style="color:#2f8ca2"></i><span class="k"><i>z</i><sub>L</sub> read by the H-update</span></span><span><i class="ln" style="color:#b5b1aa"></i><span class="k"><i>z</i><sub>H</sub> read by the L-update</span></span><span><i class="ln dash" style="color:#b5b1aa"></i><span class="k">updated by this network</span></span><span><i class="ln" style="color:#c8553d"></i><span class="k">prediction read from <i>z</i><sub>H</sub></span></span></div>
-    <p>We write air, in lowercase, for this world-model variant and AIR for the original puzzle model.</p>
-    <p><strong>After the last real frame, the model keeps predicting from the actions alone; we call this imagining.</strong> Models are trained on 32-step windows to follow real frames and then imagine, with AIR's <em>one-step gradient</em>, which sends no learning signal to earlier steps, or with <em>backpropagation through time</em> (BPTT). We train on one task, cup-catch, and on 18 DeepMind Control tasks at once. <em>Error</em> is the mean squared error on the latent tokens of 24 imagined frames after 8 real ones.</p>
+    <p><strong>After 8 real frames, the model predicts the next 24 from the actions alone; we call this imagining.</strong> <em>Error</em> is measured on those 24 frames. We write air, in lowercase, for this world model, and compare it with sym, the same model with the input sent into both updates. Models are trained on one task, cup-catch, or on 18 DeepMind Control tasks at once.</p>
+    <details class="more fold">
+      <summary>Details and numbers</summary>
     <figure>
       <video class="roll-video roll-wide" loop muted playsinline controls preload="none" width="1200" height="488" poster="../../assets/img/posts/airwm/rollouts_air_wide_poster.jpg?v=20261122d" aria-label="Looping video. Six pairs of panels, for cup-catch, cartpole, pendulum, cheetah, finger and walker: the true frames on the left and air's imagined frames on the right. After the eight real frames air's ball, pole, pendulum, cheetah and finger stay sharp and follow the true motion closely; its walker keeps its shape while its pose drifts from the true one."><source src="../../assets/img/posts/airwm/rollouts_air_wide.mp4?v=20261122d" type="video/mp4"></video>
       <video class="roll-video roll-narrow roll-slim" loop muted playsinline controls preload="none" width="384" height="888" poster="../../assets/img/posts/airwm/rollouts_air_narrow_poster.jpg?v=20261122d" aria-label="Looping video. Six pairs of panels, for cup-catch, cartpole, pendulum, cheetah, finger and walker: the true frames on the left and air's imagined frames on the right. After the eight real frames air's ball, pole, pendulum, cheetah and finger stay sharp and follow the true motion closely; its walker keeps its shape while its pose drifts from the true one."><source src="../../assets/img/posts/airwm/rollouts_air_narrow.mp4?v=20261122d" type="video/mp4"></video>
@@ -194,8 +183,9 @@
       <figcaption>Every third imagined frame of the six windows in the video; the numbers on top count imagined frames. In each pair, the first row shows the true frames and the second air's prediction. After the eighth frame air receives only the actions. Cup-catch is from the single-task model, the other tasks from the 18-task model (seed 0). The video plays at 8 frames per second.</figcaption>
     </figure>
     </details>
-    <details class="more fold">
-      <summary>Details and numbers</summary>
+      <p><strong>Three ways of wiring a step.</strong></p>
+    <div class="variants" id="variants"></div>
+    <div class="chart-key v-legend"><span><i class="ln" style="color:#d98a1f"></i><span class="k">frame, action and task (<i>x</i><sub><i>t</i></sub>)</span></span><span><i class="ln" style="color:#2f8ca2"></i><span class="k"><i>z</i><sub>L</sub> read by the H-update</span></span><span><i class="ln" style="color:#b5b1aa"></i><span class="k"><i>z</i><sub>H</sub> read by the L-update</span></span><span><i class="ln dash" style="color:#b5b1aa"></i><span class="k">updated by this network</span></span><span><i class="ln" style="color:#c8553d"></i><span class="k">prediction read from <i>z</i><sub>H</sub></span></span></div>
       <p><strong>Where AIR comes from.</strong> Recurrent reasoning models such as <a href="https://arxiv.org/abs/2506.21734" target="_blank" rel="noopener noreferrer">HRM</a> keep a low-level state <i>z</i><sub>L</sub> and a high-level state <i>z</i><sub>H</sub> and update each with its own network; AIR uses a single network <i>f</i> for both. On puzzles, <i>z</i><sub>H</sub> came to hold a complete candidate answer while <i>z</i><sub>L</sub> kept some positions undecided, like a scratchpad, and the split nearly vanished when the input was sent into both updates. Recurrent world models are not new (<a href="https://danijar.com/project/dreamerv3/" target="_blank" rel="noopener noreferrer">earlier versions of Dreamer</a> carried a recurrent state); the question here is what AIR's two-state design does inside one.</p>
       <p><strong>One time step.</strong> Everything happens in the tokenizer's latent space: the model reads the 16 tokens of frame <i>t</i> and predicts those of frame <i>t</i>+1. The input <i>x</i><sub><i>t</i></sub> has 18 tokens: a task token, an action token, and the 16 latent tokens of frame <i>t</i>. Each state is 18 tokens as well. A linear prediction head reads the next frame's 16 tokens from <i>z</i><sub>H</sub>; the decoder is used only to look at predictions. The model has no attention over past frames. AIR itself runs six updates per step on puzzles; Section 3 shows that one of each is more accurate here.</p>
       <p><strong>The model can imagine in two ways.</strong> <em>Without frames</em>, the default: the 16 frame slots of <i>x</i><sub><i>t</i></sub> are left empty, so the model imagines in its own state. <em>Fed back</em>: each predicted frame is passed in as if it were the real next frame, which is how a teacher-forced Transformer has to imagine.</p>
@@ -228,8 +218,7 @@
     <h2 class="q" id="q1"><span>Question 1<b class="status">Answered</b></span>Do the two roles reappear?</h2>
 
     <h3 id="s1">1. Only <i>z</i><sub>H</sub> holds the prediction</h3>
-    <p><strong>The two states take on different roles on all 18 tasks.</strong> The prediction head is trained to read the next frame from <i>z</i><sub>H</sub>. We apply it to <i>z</i><sub>L</sub> as well and call <i>z</i><sub>L</sub>'s error divided by <i>z</i><sub>H</sub>'s the <em>readout ratio</em>: near 1, the states are interchangeable; a large value means only <i>z</i><sub>H</sub> holds the prediction.</p>
-    <p>On cup-catch the readout ratio is about 500 for air, against about 6 for sym, the control that sends the input into both updates. With all 18 tasks in one model, air's readout ratio is far above sym's on every task. Models with two separate networks split just like air, so the split comes from where the input enters.</p>
+    <p><strong>The two states take on different roles on all 18 tasks.</strong> The prediction head is trained to read the next frame from <i>z</i><sub>H</sub>. Applied to <i>z</i><sub>L</sub> instead, its error is 16 to 5,198 times larger; we call this factor the <em>readout ratio</em>. In sym it is only 1.1 to 4.7, so the split comes from where the input enters.</p>
     <figure class="chart">
       <div class="chart-title">Readout ratio per task, 18-task models (BPTT)</div>
       <div class="chart-key"><span><i class="dot" style="background:#4f7fd6"></i><span class="k">air</span></span><span><i class="dot" style="background:#807c75"></i><span class="k">sym</span></span></div>
@@ -250,16 +239,15 @@
     </details>
 
     <h3 id="s2">2. <i>z</i><sub>L</sub> carries what a frame does not show</h3>
-    <p><strong>The velocity, which no single frame shows, sits in <i>z</i><sub>L</sub>.</strong> A frame shows where things are, not how fast they move, so velocity in the model's state was carried forward from earlier steps. A linear probe reads the simulator's velocities from each state while the model imagines (R&sup2; of 1 is perfect, 0 is guessing the average).</p>
+    <p><strong>Velocity, which no single frame shows, sits in <i>z</i><sub>L</sub>.</strong> While the model imagines cup-catch, a linear probe reads velocity from <i>z</i><sub>L</sub> with an R&sup2; of 0.78 (1 is perfect, 0 is guessing the average), against 0.30 from <i>z</i><sub>H</sub> and &minus;0.01 from one real frame. Memory itself does not need the split: sym remembers as well as air. It does need gradients that flow across time steps (BPTT). With AIR's usual one-step gradient, which sends no learning signal to earlier steps, <i>z</i><sub>L</sub> reaches only 0.41.</p>
+    <details class="more fold">
+      <summary>Details and numbers</summary>
     <figure class="chart">
       <div class="chart-title">Velocity the model remembers while imagining (R&sup2;), cup-catch</div>
       <div class="chart-key"><span><i class="dot" style="background:#2f8ca2"></i><span class="k"><i>z</i><sub>L</sub></span></span><span><i class="dot" style="background:#c8553d"></i><span class="k"><i>z</i><sub>H</sub></span></span></div>
       <div class="plot" id="fig-r2"></div>
       <figcaption>Each dot is one seed; the numbers on the right are the means for <i>z</i><sub>L</sub> and <i>z</i><sub>H</sub>. Dashed line: the same probe on a single real frame.</figcaption>
     </figure>
-    <p>With BPTT, air's <i>z</i><sub>L</sub> reaches 0.78, against 0.30 for <i>z</i><sub>H</sub>, the state the prediction is read from. With AIR's usual one-step gradient <i>z</i><sub>L</sub> reaches only 0.41: nothing tells the model what to carry forward. Memory does not need the asymmetry: with BPTT, sym remembers as well as air.</p>
-    <details class="more fold">
-      <summary>Details and numbers</summary>
       <p><strong>AIR's one-step gradient never tells the model what to carry forward.</strong> It differentiates only the last L-update and the last H-update of a time step and detaches the states before the next step, so the loss at one step sends no learning signal to earlier steps. The states themselves still pass forward, so each update can learn to use whatever arrives; what is missing is a signal telling an earlier step to store something for a later one. On puzzles that is fine, because the puzzle is shown again at every step. BPTT keeps the states attached across all 32 steps of the window.</p>
     <figure class="chart">
       <div class="plot" id="fig-grad"></div>
@@ -287,7 +275,9 @@
     </details>
 
     <h3 id="s3">3. Two design choices that help</h3>
-    <p><strong>Sending the input only into the L-update is more accurate than sending it into both updates, and one update of each state per step is more accurate than AIR's six.</strong> On the 18 tasks air's error is 14% below that of sym, which sends the input into both, and lower on every task. Sending the input only into the H-update is almost as accurate as sending it only into the L-update (3% apart), so what matters is that it enters one update, not both. On puzzles AIR runs six updates per step, (L,&nbsp;L,&nbsp;H,&nbsp;L,&nbsp;L,&nbsp;H). Here one (L,&nbsp;H) cycle has about a third less error at a third of the compute, so every model on this page uses it.</p>
+    <p><strong>Sending the input into one update instead of both, and running two updates per time step instead of AIR's six, both lower the error.</strong> On the 18 tasks the first lowers it by 14%. The second lowers it by about a third, at a third of the compute, so every model on this page uses it.</p>
+    <details class="more fold">
+      <summary>Details and numbers</summary>
     <figure class="chart">
       <div class="chart-title">Error with six updates per step and with (L,&nbsp;H)</div>
       <div class="chart-key"><span><i class="dot hollow" style="border-color:#807c75"></i><span class="k">six updates</span></span><span><i class="dot" style="background:#807c75"></i><span class="k">(L,&nbsp;H)</span></span></div>
@@ -297,8 +287,7 @@
       </div>
       <figcaption>Error of each variant under the two schedules; the number on the right is the change. All rows but the last are trained with BPTT.</figcaption>
     </figure>
-    <details class="more fold">
-      <summary>Details and numbers</summary>
+      <p>Sending the input only into the H-update is almost as accurate as sending it only into the L-update (3% apart), so what matters is that it enters one update, not both.</p>
       <p><strong>The three wirings, with BPTT and the (L,&nbsp;H) schedule.</strong> All models imagine without frames. On cup-catch air's error is 30% lower than sym's.</p>
     <div class="table-wrap">
       <table>
@@ -373,16 +362,17 @@
     <h2 class="q" id="q2"><span>Question 2<b class="status">Answered</b></span>Is it a better world model?</h2>
 
     <h3 id="s4">4. At the same size, air performs about the same as a GRU and a Transformer</h3>
-    <p><strong>With one shared network, air is as accurate as a plain GRU and as a Transformer of the same size, not more. With two separate networks (hrm_half) it is ahead of both on 14 of the 18 tasks.</strong> All are trained the same way, to follow real frames and then imagine. Pooled over tasks, the errors of air, the GRU and the Transformer are within 4%; per task, air is ahead of the Transformer on 7 and behind on 8, and ahead of the GRU on 7 and behind on 7. The same size is not the same compute: one step of air takes about 34 times the operations of one step of the GRU, and about 7 times the time.</p>
+    <p><strong>With one shared network, air is as accurate as a plain GRU and as a Transformer of the same size, not more.</strong> Pooled over tasks, their errors are within 4%, and one step of air takes about 34 times the operations of one step of the GRU. On cup-catch, a GRU with half the parameters is more accurate than air. With two separate networks (hrm_half), the recurrent model is ahead of both baselines on 14 of the 18 tasks.</p>
     <figure class="chart">
       <div class="chart-title">Error divided by the same-size Transformer's, per task</div>
       <div class="chart-key"><span><i class="dot" style="background:#4f7fd6"></i><span class="k">air</span></span><span><i class="dot" style="background:#7a5cc7"></i><span class="k">GRU</span></span><span><i class="dot hollow" style="border-color:#1baf7a"></i><span class="k">hrm_half</span></span><span class="key-side">&larr; recurrent model better</span><span class="key-side">Transformer better &rarr;</span></div>
       <div class="plot" id="fig-vs"></div>
       <figcaption>Below 1, the recurrent model is more accurate. The number on the right is the ratio of the model the tasks are sorted by. Log scale.</figcaption>
     </figure>
-    <p>How a model is trained matters more than its architecture: a Transformer trained with teacher forcing, the usual way, has two to three times the error, so we compare only against models trained to imagine. And the second state earns its place: the one-state model, air's network with one state, has a third more error.</p>
+    <p>How a model is trained matters more than its architecture: a Transformer trained with teacher forcing, the usual way, has two to three times the error.</p>
     <details class="more fold">
       <summary>Details and numbers</summary>
+      <p>Per task, air is ahead of the Transformer on 7 and behind on 8, and ahead of the GRU on 7 and behind on 7. One step of air takes about 7 times the time of one step of the GRU. The second state earns its place: the one-state model, air's network with one state, has a third more error.</p>
       <p><strong>air is the most expensive of the three per step.</strong> All have 13.6M parameters, but air runs its four layers over all 18 vectors of a state at each of its two updates. Operations are counted over a window of 8 real frames and 24 imagined ones; time is measured on one NVIDIA H200 at batch size 1.</p>
       <div class="table-wrap">
         <table>
@@ -485,15 +475,15 @@
     </details>
 
     <h3 id="s5">5. Far past the training window, air's error stays below the GRU's</h3>
-    <p><strong>Within 56 imagined frames air and the GRU are equally accurate; from the 121st frame on, air's error is lower on 15 of the 18 tasks.</strong> That a recurrent model can imagine past its 32-step training window is expected: it takes only its state and the action, so a later step looks like any other. What differs is how the two degrade. On the cartpole tasks and acrobot the GRU's error grows to 1.5 to 4 times that of predicting the task's average frame, where air's settles at that level.</p>
+    <p><strong>Within 56 imagined frames air and the GRU are equally accurate; from the 121st frame on, air's error is lower on 15 of the 18 tasks.</strong> This does not come from the two roles, because a model with one state ends at the same error. Nor does it mean that air still follows the episode: after 248 frames it is clearly better than predicting the average frame on only 9 of the 18 tasks.</p>
+    <details class="more fold">
+      <summary>Details and numbers</summary>
     <figure class="chart">
     <div class="chart-title">Error over 248 imagined frames, 18 tasks</div>
     <div class="plot lp" id="fig-h56"></div>
     <figcaption>Solid lines: predictions fed back. Dashed lines: imagining without frames. Dashed grey: predicting each task's average frame. At the dotted line the last real frame is still in the Transformer's window; one frame later it is not. Hover or tap for values.</figcaption>
     </figure>
-    <p>Two cautions. A low error this far out does not mean the model still follows the episode: at the end of 248 frames air is clearly below the average-frame error on only 9 of the 18 tasks. And the advantage does not come from the two roles, because the one-state model ends at the same error. The Transformers are a different case: once the last real frame leaves their training window they have to feed their predictions back, at about twice air's error over 56 frames.</p>
-    <details class="more fold">
-      <summary>Details and numbers</summary>
+      <p>That a recurrent model can imagine past its 32-step training window is expected: it takes only its state and the action, so a later step looks like any other. What differs is how the two degrade. On the cartpole tasks and acrobot the GRU's error grows to 1.5 to 4 times that of predicting the task's average frame, where air's settles at that level. The Transformers are a different case: once the last real frame leaves their training window they have to feed their predictions back, at about twice air's error over 56 frames.</p>
       <p>The figure above shows air, the GRU and the 27.3M context-masked Transformer, which attends to its last 32 steps. It is a separate evaluation from the 56-frame one below, so values differ slightly.</p>
       <p><strong>air against the GRU, by stretch of imagined frames.</strong> Both imagine without frames; the numbers are from the 248-frame evaluation.</p>
       <div class="table-wrap">
@@ -538,7 +528,9 @@
     </details>
 
     <h3 id="s6">6. A first downstream test is positive</h3>
-    <p><strong>A policy trained only inside the model about doubles its return in the real environment, with every kind of model. air, hrm_half and the GRU end at the same level; the one-state model ends lower.</strong> Following <a href="https://danijar.com/project/dreamer4/" target="_blank" rel="noopener noreferrer">Dreamer&nbsp;4</a>, a policy is cloned from the dataset's actions, then trained by reinforcement learning on frames the frozen world model imagines. With air, the mean return on six tasks rises from 106 to 236, of a possible 1000. The dataset's episodes average 398, so this is an improvement on a weak start, not a strong controller.</p>
+    <p><strong>A policy trained only inside the model about doubles its return in the real environment, with every kind of model.</strong> With air, the mean return on six tasks rises from 106 to 236. The dataset's episodes average 398, so this is an improvement on a weak start, not a strong controller. air, hrm_half and the GRU end at the same level; the one-state model ends lower.</p>
+    <details class="more fold">
+      <summary>Details and numbers</summary>
     <div class="table-wrap">
       <table>
         <thead>
@@ -555,8 +547,6 @@
     </div>
     <p class="table-note">Mean return per episode over six tasks in the real environment, before and after training inside the world model. Three world-model seeds per row.</p>
     <p>air, hrm_half and the GRU cannot be told apart: after training, their seeds span 221 to 270. The one-state model is below all of them on every seed (165 to 200), and the Transformer lies in between (193 to 232). A second test, planning directly with the model, does not separate air and the GRU either: air is ahead when the planner looks 4 steps ahead, the GRU when it looks 16 (details below).</p>
-    <details class="more fold">
-      <summary>Details and numbers</summary>
       <p><strong>The procedure follows the three phases of Dreamer&nbsp;4.</strong> Everything above measures how well a model predicts frames. A world model is for training a policy, so we follow the three phases of <a href="https://danijar.com/project/dreamer4/" target="_blank" rel="noopener noreferrer">Dreamer&nbsp;4</a>, with the world model as it stands as phase one. In phase two a policy head is cloned from the dataset's actions and a reward head is trained, both on the frozen model's states. In phase three the policy acts inside the model: from 8 real frames it imagines 15 steps, the reward head scores them, and the policy is updated by reinforcement learning (PMPO, with a value head). No environment is used in training. Then both policies play in DeepMind Control from pixels: each real frame is tokenized and given to the model, and the policy reads the model's state.</p>
     <div class="table-wrap">
       <table>
@@ -596,67 +586,49 @@
       <p><strong>How this differs from Dreamer&nbsp;4.</strong> The world model stays frozen in phase two, where Dreamer&nbsp;4 finetunes it together with new agent tokens; every world model here has to remain the one evaluated above. In place of agent tokens, one attention layer reads the model's state and the current frame's tokens into a feature vector for the heads. There is no continue head, because these episodes end only at the time limit. Imagined frames are the model's deterministic predictions, not samples. The heads, the returns and the PMPO loss follow Dreamer&nbsp;4, with its discount (0.997), horizon (15) and PMPO weights (0.5 and 0.3).</p>
     </details>
 
-    <h2 id="meaning">What it means</h2>
-    <p><strong>Do the two roles reappear?</strong> Yes. Where the input enters decides the roles, in a world model as on puzzles, and the split needs no separate weights. Two habits from puzzles do not carry over: cutting the gradient between steps, as <a href="https://arxiv.org/abs/2506.21734" target="_blank" rel="noopener noreferrer">HRM</a>, <a href="https://arxiv.org/abs/2510.04871" target="_blank" rel="noopener noreferrer">TRM</a> and <a href="https://arxiv.org/abs/2605.17811" target="_blank" rel="noopener noreferrer">AIR</a> do, and repeating the cycle within a step both cost accuracy at one frame per step. Repeating the cycle helps only when a step covers 8 frames.</p>
-    <p><strong>Is it a better world model?</strong> Not at this size. A plain GRU is as accurate and as good a place to train a policy, it moves ahead when one step covers several frames, and whether a model is trained to imagine matters more than whether it is recurrent or a Transformer. Recurrence gives air and the GRU a horizon not tied to the training window. Far past it air's network degrades more slowly than the GRU, with one state or two, though it still follows the episode on only half the tasks.</p>
-
     <h2 id="paused">Where this stands (Dec 31, 2026)</h2>
-    <p><strong>We have stopped the next-frame experiments on this page, and are now testing whether the same idea helps when the model predicts the next action chunk instead.</strong> The question behind this page was whether AIR's shared loop, which refines an answer on puzzles, also makes a better world model. At one frame per step it does not. The most accurate air runs one cycle per step, so it never loops, and every way we tried to make it loop cost accuracy. Plain recurrent baselines match it at a fraction of the cost.</p>
-
-    <h3 id="why">Why the loop does not pay off here</h3>
+    <p><strong>We have stopped the next-frame experiments on this page, and are now testing whether the same idea helps when the model predicts the next action chunk instead.</strong></p>
+    <p>On puzzles, AIR runs its loop repeatedly on the same input, and each cycle improves the same answer. A world model gets a new input at every frame, and a second cycle per step raises air's error by 46%. The most accurate air therefore never loops, and a GRU matches it at a fraction of the cost. Our runs agree with this explanation, though they do not prove it.</p>
+    <details class="more fold" id="why">
+      <summary>Why the loop does not pay off here</summary>
     <p><strong>A looped model refines an answer to a problem that holds still; a world model gets a new problem at every frame.</strong> On Sudoku the input is the same at every step, so each cycle improves the same answer. Here the input changes every step, each prediction is used once, and the refinement already happens across time, one cycle per step. Our runs agree with this reading, though they do not prove it:</p>
     <ul class="tight">
       <li>A second cycle per step raises air's error by 46% on the 18 tasks, and a third by 59% (Section 3).</li>
       <li>A loss on every cycle, and the scaling Parcae uses to keep looped training stable, do not remove that cost (Section 3).</li>
       <li>Repeating the cycle helps only when one step covers 8 frames, and even there the GRU stays ahead (Section 4).</li>
-      <li>Two tests that tried to put the two roles to use, running the H-update less often and sending real frames into the H-update while imagining, were negative (see Status and open questions, under Next steps).</li>
+      <li>Two tests that tried to put the two roles to use, running the H-update less often and sending real frames into the H-update while imagining, were negative (see Earlier plans and status, below).</li>
     </ul>
-    <details class="more fold">
-      <summary>What the literature says</summary>
       <p><strong>The literature does not contradict this.</strong> Controlled gains from looping exist for large video-diffusion world models (<a href="https://arxiv.org/abs/2611.34199" target="_blank" rel="noopener noreferrer">Loop4D</a>, <a href="https://arxiv.org/abs/2611.25595" target="_blank" rel="noopener noreferrer">LoopedWAM</a>). These models also predict future frames, but they generate them by denoising, and their loop is different from ours: a block of middle layers of the denoising network is run several times with the same weights, which makes the network deeper at the same parameter count, and each run of the block gets its own loss. Two runs work best, and looping without a loss on each run makes the model worse. They are compared with the same model without the loop, on video quality, not with a recurrent baseline on next-frame error. <a href="https://arxiv.org/abs/2606.18208" target="_blank" rel="noopener noreferrer">Looped World Models</a> is tested on text environments, against prompted language models rather than a non-looped model of the same size. On DeepMind Control, <a href="https://arxiv.org/abs/2607.10203" target="_blank" rel="noopener noreferrer">a study of per-step depth</a> finds that choosing the depth of each step in hindsight would help by 10% to 37%, but no learned rule captures it, and its layers are not shared. We know of no study, as of Dec 20, 2026, that shows a looped model beating a non-looped recurrent baseline (a GRU) at deterministic next-frame prediction in continuous control.</p>
     </details>
-
-    <h3 id="found">What we found</h3>
+    <details class="more fold" id="found">
+      <summary>All findings</summary>
     <ul class="tight">
       <li><strong>The two roles carry over.</strong> Where the input enters decides them: only <i>z</i><sub>H</sub> holds the prediction, and <i>z</i><sub>L</sub> carries what a frame does not show, such as velocity (Sections 1 and 2). The split needs no separate weights. It is not unique to AIR, though: the two layers of a GRU split positions and velocities in a similar way (cup-catch, one seed).</li>
       <li><strong>Two habits from puzzles hurt in a world model.</strong> Cutting the gradient between steps, and repeating the cycle within a step (Sections 2 and 3).</li>
-      <li><strong>Accuracy is a tie, and air costs more.</strong> air is as accurate as a GRU and a Transformer of the same size (Section 4). On cup-catch, a GRU whose two layers share one cell, with half the parameters, is the most accurate model we trained (0.0108 against air's 0.0123, 3 seeds), and at a GRU's compute air is clearly worse (0.0192, one seed).</li>
+      <li><strong>Accuracy is a tie, and air costs more.</strong> air is as accurate as a GRU and a Transformer of the same size (Section 4). On cup-catch, a GRU whose two layers share one cell, with half the parameters, is more accurate than air (0.0108 against 0.0123, 3 seeds), and at a GRU's compute air is clearly worse (0.0192, one seed).</li>
       <li><strong>Where air is better.</strong> Its error on the first imagined frame and while it still receives real frames is lower than every GRU variant's, in every seed (cup-catch: 0.0024 against 0.0037 to 0.0050 on the first frame). The edge is gone by the 8th imagined frame. Sharing weights or feeding the top state back into a GRU does not reproduce it, so it likely comes from air's Transformer layers and its token state. And far past the training window, air's error grows more slowly than the GRU's (Section 5).</li>
       <li><strong>air's state can shrink a lot.</strong> With 4 tokens of width 256, a sixth of the state and a twelfth of the compute, air's error is 0.0121, within its own seed range (cup-catch, one seed).</li>
     </ul>
-
-    <h3 id="open">What is still interesting<b class="status open">Open</b></h3>
+    </details>
+    <details class="more fold" id="open">
+      <summary>What is still interesting</summary>
     <ul class="tight">
       <li><strong>Loops where the problem holds still.</strong> With a denoising objective, as in Dreamer&nbsp;4, each frame is refined over several passes, which gives the loop a fixed target. That is where looping has helped in world models so far.</li>
       <li><strong>Deciding how much compute each step gets.</strong> Some frames need more work than others, and a hindsight choice of depth helps on DeepMind Control, but no one has learned to make that choice. A shared loop is a natural way to vary depth, if it can be made to help at all.</li>
       <li><strong>The short-horizon edge.</strong> Why a token state predicts the next frame and filters real frames better than a GRU, and whether that helps a policy or a planner, which use exactly those steps.</li>
       <li><strong>Why a second cycle hurts at one frame per step.</strong> An untrained first cycle is not the reason, and the cost is gone at 8 frames per step (Sections 3 and 4).</li>
     </ul>
-
-    <h2 id="limits">Limitations</h2>
-    <ul class="tight">
-      <li>Accuracy is latent-space error under a frozen tokenizer; the downstream test covers six tasks and three seeds, and separates only the one-state model from the rest; the planner test covers three tasks.</li>
-      <li>The baselines are untuned, and the Transformers have neither Dreamer&nbsp;4's noise objective nor relative time positions.</li>
-      <li>Pooled error is dominated by the high-error tasks, the three walker tasks above all.</li>
-      <li>All data are simulated DeepMind Control episodes from trained agents.</li>
-      <li>The models are small (13.6M parameters) and the seeds few (3 for most numbers).</li>
-      <li>The best models drop AIR's one-step gradient and its six-update schedule.</li>
-      <li>The readout ratio shows that the two states differ, not what each computes.</li>
-    </ul>
-
-    <h2 id="next">Next steps</h2>
-    <p>The action-chunk test comes first. The earlier plans for next-frame prediction are on hold.</p>
-    <details class="more fold">
-      <summary>Plans for next-frame prediction, as of Dec 14, 2026</summary>
-    <p>At one frame per step the most accurate air runs a single cycle per step, so it never loops, though the loop is what defines AIR. Controlled comparisons find a gain from repeating shared layers in large video-diffusion world models (<a href="https://arxiv.org/abs/2611.34199" target="_blank" rel="noopener noreferrer">Loop4D</a>, <a href="https://arxiv.org/abs/2611.25595" target="_blank" rel="noopener noreferrer">LoopedWAM</a>) and in policies (<a href="https://arxiv.org/abs/2609.37432" target="_blank" rel="noopener noreferrer">Looped Actor</a>). The next experiments look for conditions under which it helps here. Two first tests that tried to put the two roles to use came out negative (in the fold below).</p>
+    </details>
+    <details class="more fold" id="next">
+      <summary>Earlier plans and status</summary>
+      <p><strong>Plans for next-frame prediction, as of Dec 14, 2026. They are on hold.</strong></p>
+    <p>At one frame per step the most accurate air runs a single cycle per step, so it never loops, though the loop is what defines AIR. Controlled comparisons find a gain from repeating shared layers in large video-diffusion world models (<a href="https://arxiv.org/abs/2611.34199" target="_blank" rel="noopener noreferrer">Loop4D</a>, <a href="https://arxiv.org/abs/2611.25595" target="_blank" rel="noopener noreferrer">LoopedWAM</a>) and in policies (<a href="https://arxiv.org/abs/2609.37432" target="_blank" rel="noopener noreferrer">Looped Actor</a>). The next experiments look for conditions under which it helps here. Two first tests that tried to put the two roles to use came out negative (in the status list below).</p>
     <ul class="tight">
       <li><strong>Longer steps (done).</strong> When one model step covers 8 frames instead of one, a second cycle helps: its error goes from 46% above one cycle's to 7% below (3 seeds; Section 4). It is one condition under which repeating the cycle pays, but the GRU is still 3% ahead there.</li>
       <li><strong>Dreamer&nbsp;4's noise objective.</strong> Train both families to produce each frame over several denoising passes. air can carry <i>z</i><sub>L</sub> from one pass to the next, which gives its cycles something to refine. For long horizons, <a href="https://arxiv.org/abs/2608.07420" target="_blank" rel="noopener noreferrer">DPWM</a> finds that the objective matters more than the backbone.</li>
       <li><strong>More downstream runs.</strong> More tasks and seeds, to see whether the Transformer's lower return is real.</li>
     </ul>
-    </details>
-    <details class="more fold">
-      <summary>Status and open questions</summary>
+      <p><strong>Status and open questions.</strong></p>
       <ul class="tight" style="margin-top: 0.9rem">
         <li>Downstream test: all 15 world models are in (three seeds for each of five kinds).</li>
         <li>Longer steps: three seeds, steps of 4 and 8 frames; air with one and two cycles, the GRU and the Transformer are done (Section 4).</li>
@@ -673,18 +645,24 @@
       </ul>
     </details>
 
+    <h2 id="limits">Limitations</h2>
+    <p>All data are simulated, the models are small (13.6M parameters), most numbers are means over only 3 seeds, and the baselines are untuned. Error is measured in the frozen tokenizer's latent space, not on pixels.</p>
+    <details class="more fold">
+      <summary>All limitations</summary>
+    <ul class="tight">
+      <li>Accuracy is latent-space error under a frozen tokenizer; the downstream test covers six tasks and three seeds, and separates only the one-state model from the rest; the planner test covers three tasks.</li>
+      <li>The baselines are untuned, and the Transformers have neither Dreamer&nbsp;4's noise objective nor relative time positions.</li>
+      <li>Pooled error is dominated by the high-error tasks, the three walker tasks above all.</li>
+      <li>All data are simulated DeepMind Control episodes from trained agents.</li>
+      <li>The models are small (13.6M parameters) and the seeds few (3 for most numbers).</li>
+      <li>The best models drop AIR's one-step gradient and its six-update schedule.</li>
+      <li>The readout ratio shows that the two states differ, not what each computes.</li>
+    </ul>
+    </details>
+
     <h2>Acknowledgments</h2>
     <p>Experiments ran on the RANGE cluster of the Center for Research Computing at Rice University, with compute provided through <a href="https://akyrillidis.github.io/about/" target="_blank" rel="noopener noreferrer">Prof. Anastasios Kyrillidis</a>'s group.</p>
     <p>Thanks to <a href="https://www.linkedin.com/in/barbara-su-966314268/" target="_blank" rel="noopener noreferrer">Barbara Su</a> for a helpful discussion and feedback on an earlier version of this post.</p>
-
-    <h2>Citation</h2>
-<pre><code>@misc{shen2026tworoles,
-  title        = {Two Roles in a World Model},
-  author       = {Shen, Jucheng},
-  year         = {2026},
-  howpublished = {\url{https://juchengshen.github.io/blog/airwm/}},
-  note         = {Blog post}
-}</code></pre><script src="../../assets/js/cite.js?v=20261231-1"></script>
   </main>
 
   <footer>
