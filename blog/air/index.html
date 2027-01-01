@@ -56,8 +56,8 @@
     </p>
     <p>The updates run in the order L, L, H, L, L, H within each cycle. Only <i>z</i><sub>H</sub> is directly supervised, and the division of labor described below is not built into the update rule.</p>
     <figure>
-      <div class="fig" id="fig-loop"><noscript><img src="../../assets/img/posts/air/architecture.webp" width="1500" height="829" loading="lazy" alt="Diagram of AIR: one shared Transformer takes the two states plus the input for the L-update, and the two states with no input for the H-update."></noscript></div>
-      <figcaption>The AIR testbed: one cycle of six sub-steps. The same Transformer is reused with the input for L-updates and without it for H-updates. The small grids are schematic.</figcaption>
+      <div class="fig" id="fig-loop"><noscript><img src="../../assets/img/posts/air/overview.webp" width="1650" height="880" loading="lazy" alt="Diagram of AIR: the same Transformer is used for the L-update, with both states and the input, and for the H-update, with both states and no input. The L-update attends locally and z_L decodes to a board with some undecided cells; the H-update attends globally and z_H decodes to a complete board."></noscript></div>
+      <figcaption>The AIR testbed: one cycle of six sub-steps. The same Transformer is reused with the input for L-updates and without it for H-updates. The boards are the decoded states from the next figure; <i>z</i><sub>L</sub> alternates between its two snapshots. The attention grids show one query cell (black), with lines to every other cell that gets more than twice the uniform attention weight.</figcaption>
     </figure>
 
     <h2 id="states">Two different-looking states</h2>
@@ -101,8 +101,8 @@
     <h2 id="attention">Local and global attention</h2>
     <p>The split also shows up in attention. L-updates attend more locally than H-updates on both tasks. On Sudoku, at the deepest layer and for control query cells, L places about 47% more attention mass than H on the cells that share a row, column, or box with the query. On Sudoku, L also puts extra attention on currently violated cells in deeper layers; on Maze, this extra attention is explained by locality alone.</p>
     <figure>
-      <div class="fig" id="fig-attention"><noscript><img src="../../assets/img/posts/air/attention.webp" width="1300" height="626" loading="lazy" alt="Two Sudoku attention heatmaps for the same query cell. L-mode concentrates strongly on the query cell and its neighbors; H-mode is spread across the board."></noscript></div>
-      <figcaption>Attention from one query cell in a Sudoku puzzle. The L-update places roughly 0.81 of its mass in the query's neighborhood, counting the query cell itself, against 0.24 for the H-update. Cell values are read back from the paper's heatmap, so they are approximate.</figcaption>
+      <div class="fig" id="fig-attention"><noscript><img src="../../assets/img/posts/air/attention-map.webp" width="1655" height="1035" loading="lazy" alt="Two Sudoku attention maps for the same query cell. In the L-update, 0.81 of the attention stays in the query's row, column and box; in the H-update only 0.24 does, and lines reach across the whole board."></noscript></div>
+      <figcaption>Attention from one query cell in a Sudoku puzzle. The L-update places roughly 0.81 of its mass in the query's neighborhood, counting the query cell itself, against 0.24 for the H-update. Darker cells get more attention, and lines go to every other cell with more than twice the uniform weight. Cell values are read back from the paper's heatmap, so they are approximate.</figcaption>
     </figure>
 
     <h2 id="dependence">The two states depend on each other</h2>
@@ -130,6 +130,6 @@
     &copy; 2026 Jucheng Shen.
   </footer>
   <script src="../../assets/js/figkit.js?v=20261222-2"></script>
-  <script src="figures.js?v=20261222-2"></script>
+  <script src="figures.js?v=20261231-3"></script>
 </body>
 </html>
