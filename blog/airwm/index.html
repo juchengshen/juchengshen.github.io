@@ -7,7 +7,7 @@
   <meta name="description" content="AIR's two states take on different roles in a recurrent world model too, on all 18 DeepMind Control tasks. One state holds the next-frame prediction; the other carries what a frame does not show, such as velocity.">
   <link rel="icon" href="../../favicon.ico?v=20261103-1" sizes="16x16 32x32 48x48">
   <link rel="icon" href="../../favicon.svg?v=20261103-1" type="image/svg+xml" sizes="any">
-  <link rel="stylesheet" href="../../post.css?v=20261228-1">
+  <link rel="stylesheet" href="../../post.css?v=20261231-1">
   <style>
     .draft {
       display: inline-block;
@@ -116,7 +116,7 @@
     <h1>Two Roles in a World Model</h1>
     <p class="subtitle">AIR's two roles carry over from puzzles to a recurrent world model</p>
     <p class="meta"><strong>Jucheng Shen</strong></p>
-    <p class="meta venue">On hold | Last updated Dec 20, 2026 | follow-up to <a href="../air/">One Model, Two Roles</a> (AIR)</p>
+    <p class="meta venue">In progress | Last updated Dec 31, 2026 | follow-up to <a href="../air/">One Model, Two Roles</a> (AIR)</p>
 
 
     <details class="toc" id="toc">
@@ -150,14 +150,36 @@
       </ol></nav>
     </details>
     <script src="../../assets/js/toc.js?v=20261228-1"></script>
+
+    <figure id="video-abstract">
+      <video autoplay loop muted playsinline controls preload="metadata" width="1920" height="1080" poster="../../assets/img/posts/airwm/video-abstract-poster.jpg?v=20261231-1" aria-label="Silent 40-second animation. One network with two updates watches a cup-catch episode; only the L-update receives the real frame. After 8 real frames it gets only the actions and imagines the next 24 frames. One model learns 18 tasks. Its error, 0.0353, is level with a GRU's, 0.0352, and a Transformer's, 0.0367. On all 18 tasks the next frame reads 16 to 5,198 times worse from z_L than from z_H; with input in both updates, 1.1 to 4.7 times. A probe reads velocity from z_L with R squared 0.78, from z_H with 0.30, and from one real frame with minus 0.01."><source src="../../assets/img/posts/airwm/video-abstract.mp4?v=20261231-1" type="video/mp4"></video>
+      <figcaption>Video abstract. The imagined frames are the model's own predictions. The names L (low-level) and H (high-level) are inherited from <a href="https://arxiv.org/abs/2506.21734" target="_blank" rel="noopener noreferrer">HRM</a>.</figcaption>
+    </figure>
+    <script>
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        var va = document.querySelector("#video-abstract video"); va.removeAttribute("autoplay"); va.pause();
+      }
+    </script>
+
     <div class="summary">
       <p><strong>TL;DR:</strong> <a href="../air/">AIR</a> is a recurrent model in which one shared network takes turns updating two latent states, <i>z</i><sub>L</sub> and <i>z</i><sub>H</sub>, and only the update of <i>z</i><sub>L</sub>, the L-update, receives the input. On puzzles, that asymmetry gave the two states different roles. We put AIR inside a world model that predicts video of simulated robots frame by frame, and ask two questions.</p>
       <p><strong>Do the two roles reappear? Yes.</strong> On all 18 tasks only <i>z</i><sub>H</sub> holds the next-frame prediction, and <i>z</i><sub>L</sub> carries what a frame does not show, such as velocity.</p>
       <p><strong>Is it a better world model? Not at the same size.</strong> air is as accurate as a plain GRU and as a Transformer trained the same way. Imagining far past its training window, its error stays below the GRU's. A policy trained inside it about doubles its return, as with every other model tested.</p>
+      <p><strong>Now:</strong> we are testing whether the same idea helps when the model predicts the next action chunk instead of the next frame (<a href="#paused">Where this stands</a>).</p>
     </div>
-    <div class="summary">
-      <p><strong>Update, Dec 20, 2026: this project is paused.</strong> AIR's loop is the part that should help, and in this world model it does not: running more L&ndash;H cycles per time step makes next-frame prediction worse, not better, and none of the ways we tried to make the loop pay off changed that. This matches the literature as of December 2026, where looped models help on puzzles and language, and in large video-diffusion world models, but no study shows a gain for a small recurrent world model of continuous control. What we found, and what we think is still worth trying, is in <a href="#paused">Where this stands</a>.</p>
-    </div>
+    <h2 id="setup">Setup</h2>
+    <p><strong>A world model predicts what an agent will see next from what it has seen and the action it takes.</strong> AIR's evidence came from grid puzzles, where the input is fixed and fully visible. If its two roles come from where the input enters, they should also appear when the input changes at every step and part of the world is hidden. We keep <a href="https://danijar.com/project/dreamer4/" target="_blank" rel="noopener noreferrer">Dreamer&nbsp;4</a>'s frozen tokenizer (from <a href="https://huggingface.co/nicklashansen/dreamer4" target="_blank" rel="noopener noreferrer">Nicklas Hansen's open-source implementation</a>) and replace its Transformer, which attends over a context that grows with every frame, with a recurrent model.</p>
+    <p><strong>AIR keeps two latent states and updates them in turn with one network.</strong> Only the L-update receives the input <i>x</i><sub><i>t</i></sub> (the frame's 16 latent tokens with the action and task token), and the prediction is read from <i>z</i><sub>H</sub>. At each time step the model runs one L-update and one H-update, written (L,&nbsp;H) and called a cycle; the two states are its only memory.</p>
+    <figure>
+      <div class="fig" id="fig-overview"></div>
+      <figcaption>One network, used for both updates of a time step. A frozen Dreamer&nbsp;4 tokenizer turns each frame into 16 latent tokens, which form the input <i>x</i><sub><i>t</i></sub> with the action and a task token. The next frame's tokens are read from <i>z</i><sub>H</sub> and decoded only to view them; both states are carried to the next step. Frames: one cup-catch episode. Bars: velocity R&sup2; while imagining (Section 2).</figcaption>
+    </figure>
+    <p>We compare three ways of wiring a step:</p>
+
+    <div class="variants" id="variants"></div>
+    <div class="chart-key v-legend"><span><i class="ln" style="color:#d98a1f"></i><span class="k">frame, action and task (<i>x</i><sub><i>t</i></sub>)</span></span><span><i class="ln" style="color:#2f8ca2"></i><span class="k"><i>z</i><sub>L</sub> read by the H-update</span></span><span><i class="ln" style="color:#b5b1aa"></i><span class="k"><i>z</i><sub>H</sub> read by the L-update</span></span><span><i class="ln dash" style="color:#b5b1aa"></i><span class="k">updated by this network</span></span><span><i class="ln" style="color:#c8553d"></i><span class="k">prediction read from <i>z</i><sub>H</sub></span></span></div>
+    <p>We write air, in lowercase, for this world-model variant and AIR for the original puzzle model.</p>
+    <p><strong>After the last real frame, the model keeps predicting from the actions alone; we call this imagining.</strong> Models are trained on 32-step windows to follow real frames and then imagine, with AIR's <em>one-step gradient</em>, which sends no learning signal to earlier steps, or with <em>backpropagation through time</em> (BPTT). We train on one task, cup-catch, and on 18 DeepMind Control tasks at once. <em>Error</em> is the mean squared error on the latent tokens of 24 imagined frames after 8 real ones.</p>
     <figure>
       <video class="roll-video roll-wide" loop muted playsinline controls preload="none" width="1200" height="488" poster="../../assets/img/posts/airwm/rollouts_air_wide_poster.jpg?v=20261122d" aria-label="Looping video. Six pairs of panels, for cup-catch, cartpole, pendulum, cheetah, finger and walker: the true frames on the left and air's imagined frames on the right. After the eight real frames air's ball, pole, pendulum, cheetah and finger stay sharp and follow the true motion closely; its walker keeps its shape while its pose drifts from the true one."><source src="../../assets/img/posts/airwm/rollouts_air_wide.mp4?v=20261122d" type="video/mp4"></video>
       <video class="roll-video roll-narrow roll-slim" loop muted playsinline controls preload="none" width="384" height="888" poster="../../assets/img/posts/airwm/rollouts_air_narrow_poster.jpg?v=20261122d" aria-label="Looping video. Six pairs of panels, for cup-catch, cartpole, pendulum, cheetah, finger and walker: the true frames on the left and air's imagined frames on the right. After the eight real frames air's ball, pole, pendulum, cheetah and finger stay sharp and follow the true motion closely; its walker keeps its shape while its pose drifts from the true one."><source src="../../assets/img/posts/airwm/rollouts_air_narrow.mp4?v=20261122d" type="video/mp4"></video>
@@ -172,19 +194,6 @@
       <figcaption>Every third imagined frame of the six windows in the video; the numbers on top count imagined frames. In each pair, the first row shows the true frames and the second air's prediction. After the eighth frame air receives only the actions. Cup-catch is from the single-task model, the other tasks from the 18-task model (seed 0). The video plays at 8 frames per second.</figcaption>
     </figure>
     </details>
-
-    <h2 id="setup">Setup</h2>
-    <p><strong>A world model predicts what an agent will see next from what it has seen and the action it takes.</strong> AIR's evidence came from grid puzzles, where the input is fixed and fully visible. If its two roles come from where the input enters, they should also appear when the input changes at every step and part of the world is hidden. We keep <a href="https://danijar.com/project/dreamer4/" target="_blank" rel="noopener noreferrer">Dreamer&nbsp;4</a>'s frozen tokenizer (from <a href="https://huggingface.co/nicklashansen/dreamer4" target="_blank" rel="noopener noreferrer">Nicklas Hansen's open-source implementation</a>) and replace its Transformer, which attends over a context that grows with every frame, with a recurrent model.</p>
-    <figure class="chart">
-      <div class="plot" id="fig-pipe"></div>
-      <figcaption>A frozen Dreamer&nbsp;4 tokenizer turns each frame into 16 latent tokens. The model reads them with the action and a task token, updates its two states, and predicts the next frame's tokens from <i>z</i><sub>H</sub>.</figcaption>
-    </figure>
-    <p><strong>AIR keeps two latent states and updates them in turn with one network.</strong> Only the L-update receives the input <i>x</i><sub><i>t</i></sub> (the frame's 16 latent tokens with the action and task token), and the prediction is read from <i>z</i><sub>H</sub>. At each time step the model runs one L-update and one H-update, written (L,&nbsp;H) and called a cycle; the two states are its only memory. We compare three ways of wiring a step:</p>
-
-    <div class="variants" id="variants"></div>
-    <div class="chart-key v-legend"><span><i class="ln" style="color:#3fa56f"></i><span class="k">frame, action and task (<i>x</i><sub><i>t</i></sub>)</span></span><span><i class="ln" style="color:#4f7fd6"></i><span class="k"><i>z</i><sub>L</sub> read by the H-update</span></span><span><i class="ln" style="color:#b5b1aa"></i><span class="k"><i>z</i><sub>H</sub> read by the L-update</span></span><span><i class="ln dash" style="color:#b5b1aa"></i><span class="k">updated by this network</span></span><span><i class="ln" style="color:#df6f64"></i><span class="k">prediction read from <i>z</i><sub>H</sub></span></span></div>
-    <p>We write air, in lowercase, for this world-model variant and AIR for the original puzzle model.</p>
-    <p><strong>After the last real frame, the model keeps predicting from the actions alone; we call this imagining.</strong> Models are trained on 32-step windows to follow real frames and then imagine, with AIR's <em>one-step gradient</em>, which sends no learning signal to earlier steps, or with <em>backpropagation through time</em> (BPTT). We train on one task, cup-catch, and on 18 DeepMind Control tasks at once. <em>Error</em> is the mean squared error on the latent tokens of 24 imagined frames after 8 real ones.</p>
     <details class="more fold">
       <summary>Details and numbers</summary>
       <p><strong>Where AIR comes from.</strong> Recurrent reasoning models such as <a href="https://arxiv.org/abs/2506.21734" target="_blank" rel="noopener noreferrer">HRM</a> keep a low-level state <i>z</i><sub>L</sub> and a high-level state <i>z</i><sub>H</sub> and update each with its own network; AIR uses a single network <i>f</i> for both. On puzzles, <i>z</i><sub>H</sub> came to hold a complete candidate answer while <i>z</i><sub>L</sub> kept some positions undecided, like a scratchpad, and the split nearly vanished when the input was sent into both updates. Recurrent world models are not new (<a href="https://danijar.com/project/dreamerv3/" target="_blank" rel="noopener noreferrer">earlier versions of Dreamer</a> carried a recurrent state); the question here is what AIR's two-state design does inside one.</p>
@@ -192,7 +201,7 @@
       <p><strong>The model can imagine in two ways.</strong> <em>Without frames</em>, the default: the 16 frame slots of <i>x</i><sub><i>t</i></sub> are left empty, so the model imagines in its own state. <em>Fed back</em>: each predicted frame is passed in as if it were the real next frame, which is how a teacher-forced Transformer has to imagine.</p>
     <figure class="chart">
       <div class="plot" id="fig-roll"></div>
-      <figcaption>One evaluation window: the model sees 8 real frames, then imagines 24. Each box is one time step with its two states (blue <i>z</i><sub>L</sub>, red <i>z</i><sub>H</sub>); the square above it is the frame it receives, <i>a</i> the action, and the square below its prediction. Without frames, the model gets only the actions and relies on <i>z</i><sub>L</sub> and <i>z</i><sub>H</sub>. Fed back, each prediction is passed in as the next frame.</figcaption>
+      <figcaption>One evaluation window: the model sees 8 real frames, then imagines 24. Each box is one time step with its two states (teal <i>z</i><sub>L</sub>, red <i>z</i><sub>H</sub>); the square above it is the frame it receives, <i>a</i> the action, and the square below its prediction. Without frames, the model gets only the actions and relies on <i>z</i><sub>L</sub> and <i>z</i><sub>H</sub>. Fed back, each prediction is passed in as the next frame.</figcaption>
     </figure>
       <p><strong>The models are trained to do both: follow real frames, then imagine.</strong> Each training window is 32 time steps long, with a context length drawn at random: the model receives that many real frames and none after them, and at every step it is trained to predict the next frame's tokens with a mean-squared-error loss. The gradient follows one of two rules: AIR's <em>one-step gradient</em>, which never carries the loss at one step back to earlier steps, or <em>backpropagation through time</em> (BPTT) across the whole window (Section 2).</p>
       <p><strong>We use two settings, and one definition of error.</strong> The first setting is a single task, cup-catch, in which a cup has to catch a ball that swings from it on a string. The second is one model trained on 18 DeepMind Control tasks at once. Both use the public Dreamer&nbsp;4 dataset. To evaluate, each model sees 8 real frames from a held-out episode and imagines the next 24. <em>Error</em> always means the mean squared error between the predicted and the true latent tokens, averaged over those 24 frames and, for the 18 tasks, pooled over tasks; lower is better. Numbers are means over 3 seeds unless marked.</p>
@@ -244,7 +253,7 @@
     <p><strong>The velocity, which no single frame shows, sits in <i>z</i><sub>L</sub>.</strong> A frame shows where things are, not how fast they move, so velocity in the model's state was carried forward from earlier steps. A linear probe reads the simulator's velocities from each state while the model imagines (R&sup2; of 1 is perfect, 0 is guessing the average).</p>
     <figure class="chart">
       <div class="chart-title">Velocity the model remembers while imagining (R&sup2;), cup-catch</div>
-      <div class="chart-key"><span><i class="dot" style="background:#4f7fd6"></i><span class="k"><i>z</i><sub>L</sub></span></span><span><i class="dot" style="background:#df6f64"></i><span class="k"><i>z</i><sub>H</sub></span></span></div>
+      <div class="chart-key"><span><i class="dot" style="background:#2f8ca2"></i><span class="k"><i>z</i><sub>L</sub></span></span><span><i class="dot" style="background:#c8553d"></i><span class="k"><i>z</i><sub>H</sub></span></span></div>
       <div class="plot" id="fig-r2"></div>
       <figcaption>Each dot is one seed; the numbers on the right are the means for <i>z</i><sub>L</sub> and <i>z</i><sub>H</sub>. Dashed line: the same probe on a single real frame.</figcaption>
     </figure>
@@ -254,7 +263,7 @@
       <p><strong>AIR's one-step gradient never tells the model what to carry forward.</strong> It differentiates only the last L-update and the last H-update of a time step and detaches the states before the next step, so the loss at one step sends no learning signal to earlier steps. The states themselves still pass forward, so each update can learn to use whatever arrives; what is missing is a signal telling an earlier step to store something for a later one. On puzzles that is fine, because the puzzle is shown again at every step. BPTT keeps the states attached across all 32 steps of the window.</p>
     <figure class="chart">
       <div class="plot" id="fig-grad"></div>
-      <figcaption>How far the loss at one step sends a learning signal (orange arrow). The one-step gradient stops at the step boundary, where the states are detached (orange marks); BPTT reaches the start of the 32-step window.</figcaption>
+      <figcaption>How far the loss at one step sends a learning signal (purple arrow). The one-step gradient stops at the step boundary, where the states are detached (purple marks); BPTT reaches the start of the 32-step window.</figcaption>
     </figure>
       <p><strong>The probe.</strong> We fit a linear probe from each latent state to the simulator's state on some episodes and score it on others with R&sup2; (1 is perfect, 0 is guessing the average). Cup-catch has four position and four velocity dimensions. Applied to a single real frame, the same probe recovers the positions (0.87) and none of the velocities (&minus;0.01), so any velocity R&sup2; above zero is information the model carried forward from earlier steps.</p>
       <p><strong>With the one-step gradient the model remembers some velocity; with BPTT, more.</strong> On cup-catch, air's <i>z</i><sub>L</sub> reaches a velocity R&sup2; of 0.41 with the one-step gradient and 0.78 with BPTT, almost twice as much, and air's error falls almost threefold, from 0.0342 to 0.0123. sym goes from 0.50 to 0.78. The 0.41 is probably a by-product, though we have not tested this: predicting the next frame already needs the velocity, so each update works it out from the incoming state and the current frame, and what it writes into the state is still there at the next step. The one-step gradient also costs air's <i>z</i><sub>L</sub> the positions (0.47, against 0.82 with BPTT); <i>z</i><sub>H</sub> keeps them (0.86). On the six of the 18 tasks whose state layout we checked, the gap is smaller: 0.04 for a single frame, 0.55 for air's <i>z</i><sub>L</sub> with the one-step gradient, and 0.73 with BPTT, about a third more.</p>
@@ -462,7 +471,7 @@
     <figure>
       <video class="roll-video roll-wide" loop muted playsinline controls preload="none" width="1176" height="688" poster="../../assets/img/posts/airwm/rollouts_wide_poster.jpg?v=20261122d" aria-label="Looping video. Six groups of three panels, for cup-catch, cartpole, pendulum, cheetah, finger and walker: the true frames, air's imagined frames, and the teacher-forced Transformer's. After the eight real frames, the Transformer's ball leaves its string, its pole and pendulum break into pieces, and its cheetah and walker dissolve; air's objects stay in one piece, and its walker's pose drifts from the true one."><source src="../../assets/img/posts/airwm/rollouts_wide.mp4?v=20261122d" type="video/mp4"></video>
       <video class="roll-video roll-narrow" loop muted playsinline controls preload="none" width="576" height="888" poster="../../assets/img/posts/airwm/rollouts_narrow_poster.jpg?v=20261122d" aria-label="Looping video. Six groups of three panels, for cup-catch, cartpole, pendulum, cheetah, finger and walker: the true frames, air's imagined frames, and the teacher-forced Transformer's. After the eight real frames, the Transformer's ball leaves its string, its pole and pendulum break into pieces, and its cheetah and walker dissolve; air's objects stay in one piece, and its walker's pose drifts from the true one."><source src="../../assets/img/posts/airwm/rollouts_narrow.mp4?v=20261122d" type="video/mp4"></video>
-      <figcaption>The same six windows as in the video at the top, with the teacher-forced Transformer added. In each group: the true frames, air imagining without frames, and the teacher-forced Transformer with its predictions fed back (seed 0 each; cup-catch from the single-task models, the other tasks from the 18-task models). We picked windows where the teacher-forced Transformer's failure is easy to see: its objects double, break up or dissolve, while air's stay in one piece. On walker-walk air's pose drifts from the true one as well. The Transformers trained to imagine are not in this video.</figcaption>
+      <figcaption>The same six windows as in the Setup video, with the teacher-forced Transformer added. In each group: the true frames, air imagining without frames, and the teacher-forced Transformer with its predictions fed back (seed 0 each; cup-catch from the single-task models, the other tasks from the 18-task models). We picked windows where the teacher-forced Transformer's failure is easy to see: its objects double, break up or dissolve, while air's stay in one piece. On walker-walk air's pose drifts from the true one as well. The Transformers trained to imagine are not in this video.</figcaption>
     </figure>
     <details class="more"><summary>The same windows as still frames</summary>
     <figure>
@@ -591,8 +600,8 @@
     <p><strong>Do the two roles reappear?</strong> Yes. Where the input enters decides the roles, in a world model as on puzzles, and the split needs no separate weights. Two habits from puzzles do not carry over: cutting the gradient between steps, as <a href="https://arxiv.org/abs/2506.21734" target="_blank" rel="noopener noreferrer">HRM</a>, <a href="https://arxiv.org/abs/2510.04871" target="_blank" rel="noopener noreferrer">TRM</a> and <a href="https://arxiv.org/abs/2605.17811" target="_blank" rel="noopener noreferrer">AIR</a> do, and repeating the cycle within a step both cost accuracy at one frame per step. Repeating the cycle helps only when a step covers 8 frames.</p>
     <p><strong>Is it a better world model?</strong> Not at this size. A plain GRU is as accurate and as good a place to train a policy, it moves ahead when one step covers several frames, and whether a model is trained to imagine matters more than whether it is recurrent or a Transformer. Recurrence gives air and the GRU a horizon not tied to the training window. Far past it air's network degrades more slowly than the GRU, with one state or two, though it still follows the episode on only half the tasks.</p>
 
-    <h2 id="paused">Where this stands (Dec 20, 2026)</h2>
-    <p><strong>We are pausing this line of work.</strong> The question behind it was whether AIR's shared loop, which refines an answer on puzzles, also makes a better world model. At one frame per step it does not. The most accurate air runs one cycle per step, so it never loops, and every way we tried to make it loop cost accuracy. Plain recurrent baselines match it at a fraction of the cost.</p>
+    <h2 id="paused">Where this stands (Dec 31, 2026)</h2>
+    <p><strong>We have stopped the next-frame experiments on this page, and are now testing whether the same idea helps when the model predicts the next action chunk instead.</strong> The question behind this page was whether AIR's shared loop, which refines an answer on puzzles, also makes a better world model. At one frame per step it does not. The most accurate air runs one cycle per step, so it never loops, and every way we tried to make it loop cost accuracy. Plain recurrent baselines match it at a fraction of the cost.</p>
 
     <h3 id="why">Why the loop does not pay off here</h3>
     <p><strong>A looped model refines an answer to a problem that holds still; a world model gets a new problem at every frame.</strong> On Sudoku the input is the same at every step, so each cycle improves the same answer. Here the input changes every step, each prediction is used once, and the refinement already happens across time, one cycle per step. Our runs agree with this reading, though they do not prove it:</p>
@@ -600,9 +609,12 @@
       <li>A second cycle per step raises air's error by 46% on the 18 tasks, and a third by 59% (Section 3).</li>
       <li>A loss on every cycle, and the scaling Parcae uses to keep looped training stable, do not remove that cost (Section 3).</li>
       <li>Repeating the cycle helps only when one step covers 8 frames, and even there the GRU stays ahead (Section 4).</li>
-      <li>Two tests that tried to put the two roles to use, running the H-update less often and sending real frames into the H-update while imagining, were negative (in the fold under Next steps).</li>
+      <li>Two tests that tried to put the two roles to use, running the H-update less often and sending real frames into the H-update while imagining, were negative (see Status and open questions, under Next steps).</li>
     </ul>
-    <p><strong>The literature does not contradict this.</strong> Controlled gains from looping exist for large video-diffusion world models (<a href="https://arxiv.org/abs/2611.34199" target="_blank" rel="noopener noreferrer">Loop4D</a>, <a href="https://arxiv.org/abs/2611.25595" target="_blank" rel="noopener noreferrer">LoopedWAM</a>). These models also predict future frames, but they generate them by denoising, and their loop is different from ours: a block of middle layers of the denoising network is run several times with the same weights, which makes the network deeper at the same parameter count, and each run of the block gets its own loss. Two runs work best, and looping without a loss on each run makes the model worse. They are compared with the same model without the loop, on video quality, not with a recurrent baseline on next-frame error. <a href="https://arxiv.org/abs/2606.18208" target="_blank" rel="noopener noreferrer">Looped World Models</a> is tested on text environments, against prompted language models rather than a non-looped model of the same size. On DeepMind Control, <a href="https://arxiv.org/abs/2607.10203" target="_blank" rel="noopener noreferrer">a study of per-step depth</a> finds that choosing the depth of each step in hindsight would help by 10% to 37%, but no learned rule captures it, and its layers are not shared. We know of no study, as of Dec 20, 2026, that shows a looped model beating a non-looped recurrent baseline (a GRU) at deterministic next-frame prediction in continuous control.</p>
+    <details class="more fold">
+      <summary>What the literature says</summary>
+      <p><strong>The literature does not contradict this.</strong> Controlled gains from looping exist for large video-diffusion world models (<a href="https://arxiv.org/abs/2611.34199" target="_blank" rel="noopener noreferrer">Loop4D</a>, <a href="https://arxiv.org/abs/2611.25595" target="_blank" rel="noopener noreferrer">LoopedWAM</a>). These models also predict future frames, but they generate them by denoising, and their loop is different from ours: a block of middle layers of the denoising network is run several times with the same weights, which makes the network deeper at the same parameter count, and each run of the block gets its own loss. Two runs work best, and looping without a loss on each run makes the model worse. They are compared with the same model without the loop, on video quality, not with a recurrent baseline on next-frame error. <a href="https://arxiv.org/abs/2606.18208" target="_blank" rel="noopener noreferrer">Looped World Models</a> is tested on text environments, against prompted language models rather than a non-looped model of the same size. On DeepMind Control, <a href="https://arxiv.org/abs/2607.10203" target="_blank" rel="noopener noreferrer">a study of per-step depth</a> finds that choosing the depth of each step in hindsight would help by 10% to 37%, but no learned rule captures it, and its layers are not shared. We know of no study, as of Dec 20, 2026, that shows a looped model beating a non-looped recurrent baseline (a GRU) at deterministic next-frame prediction in continuous control.</p>
+    </details>
 
     <h3 id="found">What we found</h3>
     <ul class="tight">
@@ -633,13 +645,16 @@
     </ul>
 
     <h2 id="next">Next steps</h2>
-    <p><i>These were the plans as of Dec 14, 2026. They are on hold; see <a href="#paused">Where this stands</a>.</i></p>
+    <p>The action-chunk test comes first. The earlier plans for next-frame prediction are on hold.</p>
+    <details class="more fold">
+      <summary>Plans for next-frame prediction, as of Dec 14, 2026</summary>
     <p>At one frame per step the most accurate air runs a single cycle per step, so it never loops, though the loop is what defines AIR. Controlled comparisons find a gain from repeating shared layers in large video-diffusion world models (<a href="https://arxiv.org/abs/2611.34199" target="_blank" rel="noopener noreferrer">Loop4D</a>, <a href="https://arxiv.org/abs/2611.25595" target="_blank" rel="noopener noreferrer">LoopedWAM</a>) and in policies (<a href="https://arxiv.org/abs/2609.37432" target="_blank" rel="noopener noreferrer">Looped Actor</a>). The next experiments look for conditions under which it helps here. Two first tests that tried to put the two roles to use came out negative (in the fold below).</p>
     <ul class="tight">
       <li><strong>Longer steps (done).</strong> When one model step covers 8 frames instead of one, a second cycle helps: its error goes from 46% above one cycle's to 7% below (3 seeds; Section 4). It is one condition under which repeating the cycle pays, but the GRU is still 3% ahead there.</li>
       <li><strong>Dreamer&nbsp;4's noise objective.</strong> Train both families to produce each frame over several denoising passes. air can carry <i>z</i><sub>L</sub> from one pass to the next, which gives its cycles something to refine. For long horizons, <a href="https://arxiv.org/abs/2608.07420" target="_blank" rel="noopener noreferrer">DPWM</a> finds that the objective matters more than the backbone.</li>
       <li><strong>More downstream runs.</strong> More tasks and seeds, to see whether the Transformer's lower return is real.</li>
     </ul>
+    </details>
     <details class="more fold">
       <summary>Status and open questions</summary>
       <ul class="tight" style="margin-top: 0.9rem">
@@ -661,6 +676,15 @@
     <h2>Acknowledgments</h2>
     <p>Experiments ran on the RANGE cluster of the Center for Research Computing at Rice University, with compute provided through <a href="https://akyrillidis.github.io/about/" target="_blank" rel="noopener noreferrer">Prof. Anastasios Kyrillidis</a>'s group.</p>
     <p>Thanks to <a href="https://www.linkedin.com/in/barbara-su-966314268/" target="_blank" rel="noopener noreferrer">Barbara Su</a> for a helpful discussion and feedback on an earlier version of this post.</p>
+
+    <h2>Citation</h2>
+<pre><code>@misc{shen2026tworoles,
+  title        = {Two Roles in a World Model},
+  author       = {Shen, Jucheng},
+  year         = {2026},
+  howpublished = {\url{https://juchengshen.github.io/blog/airwm/}},
+  note         = {Blog post}
+}</code></pre><script src="../../assets/js/cite.js?v=20261231-1"></script>
   </main>
 
   <footer>
@@ -668,10 +692,11 @@
   </footer>
 
   <script src="../../assets/js/figkit.js?v=20261222-2"></script>
+  <script src="overview.js?v=20261231-1"></script>
   <script>
   (function () {
     var K = window.FigKit;
-    var C = { ink: "#1a1a1a", soft: "#666666", grid: "#ebe8e2", L: "#4f7fd6", Lf: "#eef3fc", H: "#df6f64", Hf: "#fcefed", other: "#807c75" };
+    var C = { ink: "#1a1a1a", soft: "#666666", grid: "#ebe8e2", L: "#2f8ca2", Lf: "#e6f4f7", H: "#c8553d", Hf: "#fbece8", air: "#4f7fd6", other: "#807c75" };
     var NS = 'font-family="-apple-system, BlinkMacSystemFont, San Francisco, Roboto, Segoe UI, Helvetica Neue, Arial, sans-serif"';
 
     function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
@@ -702,8 +727,8 @@
         (cls ? ' class="' + cls + '"' : "") + (extra || "") + "/>";
     }
     function variant(o) {
-      var X = "#3fa56f", G = "#b5b1aa", s = '<svg viewBox="0 0 200 150" role="img" aria-label="' + o.name + '" ' + NS + ">";
-      s += t(55, 14, "x_t", { color: "#23704a" }) + t(145, 14, "ẑ_{t+1}", { color: C.soft });
+      var X = "#d98a1f", G = "#b5b1aa", s = '<svg viewBox="0 0 200 150" role="img" aria-label="' + o.name + '" ' + NS + ">";
+      s += t(55, 14, "x_t", { color: "#8f5a0c" }) + t(145, 14, "ẑ_{t+1}", { color: C.soft });
       s += arr(55, 21, 55, 41, X);
       if (o.both) s += arr(65, 19, 118, 41, X);
       s += arr(145, 41, 145, 22, C.H);
@@ -712,7 +737,7 @@
       s += box(110, 42, 70, 44, C.Hf, null, ' stroke="' + C.H + '" stroke-width="1.6"') + box(110, 42, 70, 44, C.H, "wp p-H", ' fill-opacity="0.28"');
       s += t(55, 69, "z_L", { size: 16 }) + t(145, 69, "z_H", { size: 16 });
       s += arr(91, 56, 109, 56, C.L) + arr(109, 72, 91, 72, G);
-      // the network(s) doing the updates: one box that turns blue then red, or two boxes
+      // the network(s) doing the updates: one box that turns teal then red, or two boxes
       s += '<line x1="55" y1="88" x2="55" y2="107" stroke="' + G + '" stroke-width="1.5" stroke-dasharray="3 3"/>';
       s += '<line x1="145" y1="88" x2="145" y2="107" stroke="' + G + '" stroke-width="1.5" stroke-dasharray="3 3"/>';
       if (o.shared) {
@@ -860,7 +885,7 @@
       var out = [];
       data.forEach(function (g) {
         out.push({ group: g[0] });
-        g[1].forEach(function (r) { out.push({ label: r[0], hi: r[0] === "air", series: [{ name: r[0], vals: r[1], color: r[0] === "air" ? C.L : C.other }] }); });
+        g[1].forEach(function (r) { out.push({ label: r[0], hi: r[0] === "air", series: [{ name: r[0], vals: r[1], color: r[0] === "air" ? C.air : C.other }] }); });
       });
       return out;
     }
@@ -909,7 +934,7 @@
       log: true, domain: [0.8, 9000], ticks: [1, 10, 100, 1000], ticksNarrow: [1, 100], tick: function (k) { return k + "×"; }, fmt: ratioFmt,
       rowH: 22,
       rows: TASKS.map(function (r) {
-        return { label: r[0], series: [{ name: "sym", vals: [r[2]], color: C.other }, { name: "air", vals: [r[1]], color: C.L }], mean: r[1] };
+        return { label: r[0], series: [{ name: "sym", vals: [r[2]], color: C.other }, { name: "air", vals: [r[1]], color: C.air }], mean: r[1] };
       })
     });
 
@@ -920,7 +945,7 @@
       log: true, domain: [0.5, 4.8], ticks: [0.5, 1, 2, 4], ticksNarrow: [1, 4], tick: function (k) { return String(k); }, fmt: f2,
       pick: ["air", "GRU", "hrm_half"], rowH: 22, ref: 1, refLabel: "tie", refLabelBottom: true, sides: ["\u2190 recurrent model better", "Transformer better \u2192"],
       rows: VS.map(function (r) {
-        return { label: r[0], mean: r[1], series: [{ name: "hrm_half", vals: [r[2]], color: "#1baf7a", hollow: true }, { name: "GRU", vals: [r[3]], color: "#7a5cc7" }, { name: "air", vals: [r[1]], color: C.L }] };
+        return { label: r[0], mean: r[1], series: [{ name: "hrm_half", vals: [r[2]], color: "#1baf7a", hollow: true }, { name: "GRU", vals: [r[3]], color: "#7a5cc7" }, { name: "air", vals: [r[1]], color: C.air }] };
       })
     });
 
@@ -995,8 +1020,8 @@
         { label: "Tr. teacher-forced", color: "#eb6834", vals: [0.0023, 0.0051, 0.0086, 0.0124, 0.0171, 0.0227, 0.0293, 0.0361, 0.0439, 0.0524, 0.0615, 0.0713, 0.0813, 0.0917, 0.1019, 0.1119, 0.1209, 0.1297, 0.1376, 0.1447, 0.1515, 0.1576, 0.1632, 0.1685] },
         { label: "Tr. sched. sampling", color: "#a8501a", vals: [0.0024, 0.0048, 0.0079, 0.0111, 0.0148, 0.0189, 0.0232, 0.0278, 0.0326, 0.0374, 0.0423, 0.0471, 0.0523, 0.058, 0.0636, 0.0696, 0.0755, 0.081, 0.0861, 0.0911, 0.096, 0.1009, 0.1052, 0.1091] },
         { label: "Tr. masked", color: "#eb6834", dash: true, vals: [0.0039, 0.0099, 0.0142, 0.0181, 0.0219, 0.0255, 0.0289, 0.032, 0.0347, 0.0368, 0.0387, 0.0404, 0.0415, 0.0426, 0.0439, 0.0454, 0.0466, 0.0478, 0.0491, 0.0503, 0.0512, 0.0519, 0.0526, 0.0535] },
-        { label: "air (fed back)", color: C.L, vals: [0.0062, 0.0111, 0.0168, 0.0224, 0.0283, 0.0344, 0.0405, 0.0462, 0.0516, 0.0567, 0.0615, 0.0663, 0.071, 0.0756, 0.0798, 0.0841, 0.0883, 0.0924, 0.096, 0.0992, 0.1027, 0.1061, 0.1092, 0.1123] },
-        { label: "air", color: C.L, dash: true, vals: [0.0062, 0.0109, 0.015, 0.0181, 0.0211, 0.0243, 0.0273, 0.0299, 0.0322, 0.0339, 0.0355, 0.037, 0.0386, 0.04, 0.0414, 0.0431, 0.0446, 0.046, 0.0475, 0.0487, 0.0499, 0.0508, 0.0518, 0.0529] },
+        { label: "air (fed back)", color: C.air, vals: [0.0062, 0.0111, 0.0168, 0.0224, 0.0283, 0.0344, 0.0405, 0.0462, 0.0516, 0.0567, 0.0615, 0.0663, 0.071, 0.0756, 0.0798, 0.0841, 0.0883, 0.0924, 0.096, 0.0992, 0.1027, 0.1061, 0.1092, 0.1123] },
+        { label: "air", color: C.air, dash: true, vals: [0.0062, 0.0109, 0.015, 0.0181, 0.0211, 0.0243, 0.0273, 0.0299, 0.0322, 0.0339, 0.0355, 0.037, 0.0386, 0.04, 0.0414, 0.0431, 0.0446, 0.046, 0.0475, 0.0487, 0.0499, 0.0508, 0.0518, 0.0529] },
         { label: "hrm_half", color: "#1baf7a", dash: true, vals: [0.0049, 0.0089, 0.0126, 0.0155, 0.0186, 0.0218, 0.0248, 0.0275, 0.0299, 0.0317, 0.0334, 0.035, 0.0366, 0.038, 0.0395, 0.041, 0.0424, 0.0436, 0.0447, 0.0459, 0.047, 0.048, 0.0488, 0.0497] }
       ]
     });
@@ -1006,8 +1031,8 @@
         { label: "Tr. teacher-forced", color: "#eb6834", vals: [0.0033, 0.0058, 0.008, 0.0098, 0.0123, 0.0142, 0.0162, 0.0185, 0.0221, 0.0265, 0.0319, 0.0381, 0.0445, 0.0505, 0.0554, 0.0594, 0.0625, 0.0651, 0.067, 0.067, 0.0666, 0.0664, 0.0667, 0.0677] },
         { label: "Tr. sched. sampling", color: "#a8501a", vals: [0.0045, 0.0075, 0.0098, 0.0117, 0.0138, 0.0156, 0.0168, 0.0186, 0.0206, 0.0223, 0.0239, 0.026, 0.0285, 0.0311, 0.0338, 0.0367, 0.0403, 0.0439, 0.0474, 0.0497, 0.0523, 0.0543, 0.0557, 0.0566] },
         { label: "Tr. masked", color: "#eb6834", dash: true, vals: [0.0023, 0.0065, 0.0076, 0.0086, 0.0095, 0.0106, 0.0117, 0.0126, 0.0135, 0.0142, 0.0151, 0.0157, 0.0166, 0.0171, 0.0175, 0.018, 0.0183, 0.0188, 0.0193, 0.0197, 0.0201, 0.0205, 0.0207, 0.0214] },
-        { label: "air (fed back)", color: C.L, vals: [0.0024, 0.0041, 0.0057, 0.0072, 0.0087, 0.01, 0.0113, 0.0124, 0.0135, 0.0144, 0.0151, 0.0155, 0.016, 0.0167, 0.0171, 0.0176, 0.0181, 0.0186, 0.0187, 0.0192, 0.0197, 0.0201, 0.0203, 0.0206] },
-        { label: "air", color: C.L, dash: true, vals: [0.0024, 0.004, 0.0054, 0.0067, 0.0079, 0.009, 0.01, 0.0108, 0.0116, 0.0122, 0.0127, 0.0132, 0.0138, 0.014, 0.0146, 0.015, 0.0153, 0.0157, 0.016, 0.0163, 0.0167, 0.0172, 0.0175, 0.0179] },
+        { label: "air (fed back)", color: C.air, vals: [0.0024, 0.0041, 0.0057, 0.0072, 0.0087, 0.01, 0.0113, 0.0124, 0.0135, 0.0144, 0.0151, 0.0155, 0.016, 0.0167, 0.0171, 0.0176, 0.0181, 0.0186, 0.0187, 0.0192, 0.0197, 0.0201, 0.0203, 0.0206] },
+        { label: "air", color: C.air, dash: true, vals: [0.0024, 0.004, 0.0054, 0.0067, 0.0079, 0.009, 0.01, 0.0108, 0.0116, 0.0122, 0.0127, 0.0132, 0.0138, 0.014, 0.0146, 0.015, 0.0153, 0.0157, 0.016, 0.0163, 0.0167, 0.0172, 0.0175, 0.0179] },
         { label: "hrm_half", color: "#1baf7a", dash: true, vals: [0.0023, 0.0036, 0.0049, 0.0059, 0.0068, 0.0077, 0.0086, 0.0094, 0.0099, 0.0105, 0.011, 0.0115, 0.012, 0.0123, 0.0127, 0.0129, 0.0132, 0.0138, 0.014, 0.0145, 0.0148, 0.0152, 0.0155, 0.0159] }
       ]
     });
@@ -1019,9 +1044,9 @@
         { label: "Tr. masked (fed back)", color: "#a8501a", vals: [0.004, 0.008, 0.013, 0.018, 0.023, 0.028, 0.033, 0.037, 0.042, 0.047, 0.052, 0.057, 0.063, 0.068, 0.073, 0.078, 0.083, 0.087, 0.09, 0.094, 0.097, 0.1, 0.103, 0.106, 0.11, 0.113, 0.116, 0.119, 0.122, 0.124, 0.126, 0.129, 0.131, 0.134, 0.137, 0.139, 0.141, 0.143, 0.145, 0.147, 0.149, 0.151, 0.152, 0.154, 0.156, 0.157, 0.159, 0.161, 0.164, 0.166, 0.167, 0.168, 0.17, 0.171, 0.172, 0.173, 0.174, 0.174, 0.176, 0.177, 0.178, 0.18, 0.18, 0.181, 0.182, 0.182, 0.184, 0.184, 0.184, 0.185, 0.185, 0.187, 0.187, 0.188, 0.188, 0.189, 0.189, 0.19, 0.19, 0.191, 0.192, 0.193, 0.194, 0.195, 0.195, 0.196, 0.196, 0.197, 0.198, 0.198, 0.198, 0.198, 0.199, 0.2, 0.201, 0.202, 0.203, 0.203, 0.204, 0.204, 0.205, 0.205, 0.206, 0.205, 0.206, 0.206, 0.207, 0.208, 0.208, 0.209, 0.209, 0.209, 0.21, 0.211, 0.211, 0.212, 0.212, 0.212, 0.212, 0.213, 0.213, 0.213, 0.214, 0.215, 0.215, 0.215, 0.215, 0.215, 0.215, 0.215, 0.216, 0.216, 0.217, 0.217, 0.218, 0.218, 0.219, 0.219, 0.22, 0.221, 0.221, 0.221, 0.221, 0.221, 0.221, 0.22, 0.22, 0.22, 0.22, 0.219, 0.219, 0.219, 0.22, 0.22, 0.22, 0.22, 0.22, 0.221, 0.221, 0.221, 0.221, 0.22, 0.221, 0.222, 0.222, 0.222, 0.222, 0.222, 0.222, 0.223, 0.223, 0.224, 0.224, 0.225, 0.225, 0.226, 0.227, 0.227, 0.227, 0.226, 0.226, 0.226, 0.226, 0.226, 0.226, 0.227, 0.228, 0.229, 0.229, 0.229, 0.229, 0.23, 0.23, 0.231, 0.231, 0.231, 0.232, 0.232, 0.232, 0.232, 0.232, 0.232, 0.232, 0.231, 0.232, 0.232, 0.232, 0.231, 0.231, 0.232, 0.233, 0.233, 0.232, 0.233, 0.234, 0.234, 0.234, 0.234, 0.234, 0.233, 0.233, 0.234, 0.234, 0.234, 0.234, 0.234, 0.234, 0.234, 0.234, 0.234, 0.235, 0.235, 0.235, 0.235, 0.236, 0.235, 0.235, 0.236, 0.235, 0.235, 0.235, 0.235, 0.236, 0.235, 0.235, 0.236, 0.236, 0.236] },
         { label: "Tr. masked", color: "#eb6834", dash: true, vals: [0.004, 0.011, 0.015, 0.02, 0.023, 0.027, 0.029, 0.032, 0.034, 0.036, 0.038, 0.04, 0.042, 0.043, 0.045, 0.046, 0.048, 0.05, 0.051, 0.051, 0.052, 0.053, 0.054, 0.054, 0.056, 0.057, 0.058, 0.059, 0.06, 0.06, 0.063, 0.078, 0.273, 0.273, 0.273, 0.272, 0.272, 0.271, 0.271, 0.27, 0.27, 0.27, 0.27, 0.269, 0.269, 0.268, 0.268, 0.268, 0.269, 0.27, 0.27, 0.269, 0.27, 0.271, 0.271, 0.271, 0.27, 0.269, 0.269, 0.269, 0.269, 0.269, 0.268, 0.268, 0.267, 0.268, 0.268, 0.267, 0.267, 0.267, 0.268, 0.269, 0.269, 0.269, 0.27, 0.269, 0.269, 0.269, 0.269, 0.269, 0.27, 0.27, 0.27, 0.271, 0.27, 0.27, 0.269, 0.268, 0.268, 0.269, 0.269, 0.269, 0.269, 0.27, 0.27, 0.271, 0.271, 0.27, 0.27, 0.27, 0.269, 0.27, 0.27, 0.27, 0.271, 0.271, 0.271, 0.271, 0.271, 0.271, 0.27, 0.269, 0.269, 0.269, 0.269, 0.269, 0.269, 0.269, 0.269, 0.269, 0.27, 0.271, 0.272, 0.271, 0.271, 0.271, 0.271, 0.27, 0.27, 0.27, 0.27, 0.27, 0.272, 0.272, 0.272, 0.272, 0.271, 0.271, 0.27, 0.27, 0.27, 0.27, 0.27, 0.27, 0.269, 0.269, 0.269, 0.269, 0.269, 0.268, 0.268, 0.268, 0.268, 0.269, 0.269, 0.269, 0.269, 0.269, 0.268, 0.268, 0.267, 0.267, 0.267, 0.268, 0.268, 0.267, 0.268, 0.269, 0.269, 0.268, 0.268, 0.268, 0.267, 0.268, 0.267, 0.268, 0.267, 0.268, 0.269, 0.269, 0.269, 0.269, 0.268, 0.267, 0.268, 0.269, 0.27, 0.27, 0.269, 0.27, 0.27, 0.271, 0.271, 0.271, 0.271, 0.27, 0.27, 0.27, 0.27, 0.27, 0.269, 0.269, 0.268, 0.267, 0.267, 0.268, 0.268, 0.269, 0.268, 0.268, 0.268, 0.268, 0.268, 0.27, 0.269, 0.269, 0.268, 0.268, 0.268, 0.267, 0.268, 0.268, 0.268, 0.269, 0.269, 0.269, 0.269, 0.27, 0.27, 0.27, 0.27, 0.27, 0.271, 0.27, 0.269, 0.269, 0.269, 0.268, 0.268, 0.267, 0.266, 0.266, 0.265, 0.266, 0.266, 0.267, 0.267, 0.267] },
         { label: "task average", color: "#9a968f", dash: true, vals: [0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.157, 0.157, 0.158, 0.158, 0.158, 0.159, 0.159, 0.159, 0.158, 0.158, 0.158, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.157, 0.156, 0.157, 0.157, 0.158, 0.158, 0.158, 0.159, 0.159, 0.159, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.157, 0.158, 0.158, 0.158, 0.158, 0.158, 0.159, 0.159, 0.159, 0.159, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.159, 0.159, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.159, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.157, 0.157, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.157, 0.157, 0.157, 0.157, 0.158, 0.158, 0.159, 0.159, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.157, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.159, 0.159, 0.159, 0.159, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.158, 0.159, 0.159, 0.158, 0.158, 0.158, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.158, 0.158, 0.158, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.158, 0.159, 0.159, 0.159, 0.159, 0.159, 0.158, 0.158, 0.158, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.158, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.159, 0.16, 0.16, 0.16, 0.16, 0.16, 0.159, 0.159, 0.159, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.159, 0.159, 0.158, 0.158, 0.159, 0.159, 0.159, 0.159] },
-        { label: "air (fed back)", color: C.L, vals: [0.007, 0.012, 0.017, 0.023, 0.029, 0.035, 0.04, 0.046, 0.051, 0.056, 0.061, 0.065, 0.07, 0.075, 0.08, 0.084, 0.089, 0.092, 0.095, 0.099, 0.102, 0.105, 0.107, 0.109, 0.113, 0.116, 0.119, 0.121, 0.124, 0.127, 0.129, 0.131, 0.134, 0.137, 0.139, 0.14, 0.142, 0.143, 0.145, 0.147, 0.148, 0.15, 0.15, 0.151, 0.152, 0.154, 0.156, 0.157, 0.159, 0.16, 0.161, 0.162, 0.163, 0.164, 0.165, 0.166, 0.166, 0.167, 0.168, 0.169, 0.169, 0.17, 0.17, 0.17, 0.171, 0.171, 0.172, 0.172, 0.173, 0.174, 0.175, 0.176, 0.177, 0.177, 0.177, 0.178, 0.178, 0.179, 0.18, 0.181, 0.182, 0.183, 0.183, 0.184, 0.184, 0.185, 0.185, 0.185, 0.185, 0.186, 0.186, 0.186, 0.187, 0.188, 0.189, 0.189, 0.19, 0.19, 0.19, 0.19, 0.19, 0.191, 0.191, 0.19, 0.19, 0.191, 0.192, 0.193, 0.193, 0.193, 0.193, 0.193, 0.194, 0.194, 0.195, 0.195, 0.195, 0.196, 0.196, 0.197, 0.197, 0.197, 0.197, 0.197, 0.197, 0.197, 0.197, 0.197, 0.197, 0.197, 0.198, 0.199, 0.2, 0.201, 0.201, 0.2, 0.2, 0.201, 0.201, 0.201, 0.201, 0.202, 0.203, 0.203, 0.202, 0.202, 0.202, 0.202, 0.202, 0.202, 0.201, 0.201, 0.202, 0.203, 0.203, 0.203, 0.203, 0.203, 0.203, 0.203, 0.203, 0.202, 0.202, 0.203, 0.203, 0.203, 0.203, 0.203, 0.203, 0.203, 0.204, 0.205, 0.205, 0.206, 0.206, 0.207, 0.207, 0.208, 0.208, 0.207, 0.208, 0.207, 0.207, 0.206, 0.206, 0.207, 0.208, 0.209, 0.21, 0.21, 0.21, 0.211, 0.211, 0.211, 0.212, 0.211, 0.211, 0.21, 0.21, 0.211, 0.211, 0.211, 0.211, 0.21, 0.21, 0.211, 0.21, 0.21, 0.211, 0.211, 0.212, 0.211, 0.211, 0.211, 0.211, 0.211, 0.212, 0.212, 0.212, 0.211, 0.211, 0.21, 0.211, 0.211, 0.211, 0.212, 0.212, 0.212, 0.213, 0.213, 0.213, 0.213, 0.213, 0.213, 0.213, 0.213, 0.213, 0.213, 0.213, 0.212, 0.212, 0.212, 0.212, 0.211, 0.211, 0.212, 0.212, 0.212] },
+        { label: "air (fed back)", color: C.air, vals: [0.007, 0.012, 0.017, 0.023, 0.029, 0.035, 0.04, 0.046, 0.051, 0.056, 0.061, 0.065, 0.07, 0.075, 0.08, 0.084, 0.089, 0.092, 0.095, 0.099, 0.102, 0.105, 0.107, 0.109, 0.113, 0.116, 0.119, 0.121, 0.124, 0.127, 0.129, 0.131, 0.134, 0.137, 0.139, 0.14, 0.142, 0.143, 0.145, 0.147, 0.148, 0.15, 0.15, 0.151, 0.152, 0.154, 0.156, 0.157, 0.159, 0.16, 0.161, 0.162, 0.163, 0.164, 0.165, 0.166, 0.166, 0.167, 0.168, 0.169, 0.169, 0.17, 0.17, 0.17, 0.171, 0.171, 0.172, 0.172, 0.173, 0.174, 0.175, 0.176, 0.177, 0.177, 0.177, 0.178, 0.178, 0.179, 0.18, 0.181, 0.182, 0.183, 0.183, 0.184, 0.184, 0.185, 0.185, 0.185, 0.185, 0.186, 0.186, 0.186, 0.187, 0.188, 0.189, 0.189, 0.19, 0.19, 0.19, 0.19, 0.19, 0.191, 0.191, 0.19, 0.19, 0.191, 0.192, 0.193, 0.193, 0.193, 0.193, 0.193, 0.194, 0.194, 0.195, 0.195, 0.195, 0.196, 0.196, 0.197, 0.197, 0.197, 0.197, 0.197, 0.197, 0.197, 0.197, 0.197, 0.197, 0.197, 0.198, 0.199, 0.2, 0.201, 0.201, 0.2, 0.2, 0.201, 0.201, 0.201, 0.201, 0.202, 0.203, 0.203, 0.202, 0.202, 0.202, 0.202, 0.202, 0.202, 0.201, 0.201, 0.202, 0.203, 0.203, 0.203, 0.203, 0.203, 0.203, 0.203, 0.203, 0.202, 0.202, 0.203, 0.203, 0.203, 0.203, 0.203, 0.203, 0.203, 0.204, 0.205, 0.205, 0.206, 0.206, 0.207, 0.207, 0.208, 0.208, 0.207, 0.208, 0.207, 0.207, 0.206, 0.206, 0.207, 0.208, 0.209, 0.21, 0.21, 0.21, 0.211, 0.211, 0.211, 0.212, 0.211, 0.211, 0.21, 0.21, 0.211, 0.211, 0.211, 0.211, 0.21, 0.21, 0.211, 0.21, 0.21, 0.211, 0.211, 0.212, 0.211, 0.211, 0.211, 0.211, 0.211, 0.212, 0.212, 0.212, 0.211, 0.211, 0.21, 0.211, 0.211, 0.211, 0.212, 0.212, 0.212, 0.213, 0.213, 0.213, 0.213, 0.213, 0.213, 0.213, 0.213, 0.213, 0.213, 0.213, 0.212, 0.212, 0.212, 0.212, 0.211, 0.211, 0.212, 0.212, 0.212] },
         { label: "GRU", color: "#7a5cc7", dash: true, vals: [0.01, 0.016, 0.02, 0.023, 0.025, 0.027, 0.029, 0.031, 0.033, 0.034, 0.036, 0.037, 0.038, 0.04, 0.041, 0.042, 0.044, 0.045, 0.045, 0.046, 0.047, 0.048, 0.049, 0.049, 0.051, 0.052, 0.053, 0.054, 0.054, 0.055, 0.056, 0.057, 0.058, 0.06, 0.06, 0.06, 0.061, 0.062, 0.063, 0.064, 0.066, 0.067, 0.067, 0.068, 0.069, 0.069, 0.071, 0.071, 0.073, 0.073, 0.074, 0.075, 0.076, 0.077, 0.077, 0.078, 0.079, 0.079, 0.08, 0.081, 0.082, 0.083, 0.083, 0.084, 0.085, 0.085, 0.086, 0.087, 0.087, 0.088, 0.088, 0.089, 0.09, 0.09, 0.09, 0.09, 0.091, 0.091, 0.091, 0.092, 0.093, 0.094, 0.094, 0.095, 0.095, 0.096, 0.096, 0.096, 0.097, 0.097, 0.098, 0.098, 0.098, 0.099, 0.099, 0.1, 0.1, 0.101, 0.101, 0.102, 0.102, 0.102, 0.103, 0.103, 0.104, 0.104, 0.104, 0.104, 0.105, 0.105, 0.105, 0.105, 0.105, 0.106, 0.107, 0.107, 0.108, 0.109, 0.109, 0.109, 0.11, 0.11, 0.111, 0.112, 0.112, 0.112, 0.111, 0.111, 0.112, 0.112, 0.112, 0.112, 0.113, 0.113, 0.114, 0.114, 0.115, 0.115, 0.115, 0.115, 0.116, 0.116, 0.117, 0.117, 0.117, 0.117, 0.117, 0.117, 0.117, 0.117, 0.117, 0.117, 0.118, 0.119, 0.119, 0.12, 0.121, 0.121, 0.121, 0.121, 0.122, 0.122, 0.123, 0.124, 0.124, 0.124, 0.124, 0.125, 0.126, 0.126, 0.127, 0.127, 0.127, 0.128, 0.128, 0.129, 0.129, 0.13, 0.13, 0.131, 0.131, 0.131, 0.132, 0.132, 0.132, 0.133, 0.134, 0.135, 0.135, 0.137, 0.137, 0.138, 0.139, 0.139, 0.14, 0.14, 0.141, 0.141, 0.141, 0.141, 0.142, 0.142, 0.142, 0.142, 0.142, 0.143, 0.144, 0.144, 0.145, 0.146, 0.147, 0.147, 0.148, 0.149, 0.149, 0.15, 0.15, 0.15, 0.15, 0.151, 0.151, 0.152, 0.153, 0.153, 0.154, 0.154, 0.155, 0.156, 0.156, 0.157, 0.157, 0.158, 0.159, 0.16, 0.16, 0.161, 0.161, 0.161, 0.162, 0.162, 0.162, 0.163, 0.164, 0.164, 0.165, 0.165, 0.166, 0.166] },
-        { label: "air", color: C.L, dash: true, vals: [0.007, 0.012, 0.016, 0.019, 0.022, 0.025, 0.027, 0.029, 0.031, 0.033, 0.035, 0.036, 0.038, 0.04, 0.042, 0.043, 0.045, 0.046, 0.047, 0.048, 0.049, 0.05, 0.051, 0.052, 0.053, 0.055, 0.056, 0.057, 0.058, 0.059, 0.06, 0.061, 0.063, 0.063, 0.064, 0.064, 0.065, 0.066, 0.067, 0.068, 0.069, 0.069, 0.069, 0.07, 0.07, 0.071, 0.072, 0.073, 0.074, 0.075, 0.076, 0.076, 0.077, 0.078, 0.078, 0.079, 0.08, 0.08, 0.081, 0.081, 0.082, 0.082, 0.082, 0.082, 0.083, 0.084, 0.084, 0.085, 0.086, 0.087, 0.087, 0.087, 0.088, 0.088, 0.089, 0.088, 0.089, 0.089, 0.089, 0.09, 0.09, 0.091, 0.092, 0.093, 0.092, 0.093, 0.092, 0.092, 0.093, 0.093, 0.094, 0.094, 0.094, 0.095, 0.095, 0.096, 0.097, 0.097, 0.098, 0.098, 0.098, 0.098, 0.098, 0.098, 0.099, 0.099, 0.099, 0.099, 0.099, 0.099, 0.099, 0.099, 0.1, 0.101, 0.101, 0.102, 0.103, 0.103, 0.103, 0.103, 0.103, 0.104, 0.104, 0.105, 0.105, 0.104, 0.104, 0.104, 0.104, 0.103, 0.104, 0.104, 0.105, 0.106, 0.106, 0.106, 0.106, 0.106, 0.106, 0.106, 0.106, 0.106, 0.107, 0.107, 0.107, 0.107, 0.107, 0.106, 0.106, 0.106, 0.105, 0.106, 0.107, 0.107, 0.107, 0.107, 0.107, 0.108, 0.108, 0.108, 0.108, 0.108, 0.108, 0.108, 0.108, 0.108, 0.107, 0.108, 0.108, 0.109, 0.109, 0.11, 0.11, 0.11, 0.109, 0.109, 0.11, 0.11, 0.11, 0.11, 0.109, 0.109, 0.109, 0.109, 0.109, 0.109, 0.11, 0.11, 0.11, 0.11, 0.111, 0.111, 0.112, 0.112, 0.112, 0.112, 0.112, 0.112, 0.112, 0.112, 0.112, 0.111, 0.111, 0.11, 0.11, 0.111, 0.11, 0.11, 0.11, 0.11, 0.111, 0.111, 0.111, 0.112, 0.112, 0.112, 0.112, 0.111, 0.111, 0.111, 0.111, 0.111, 0.111, 0.111, 0.11, 0.11, 0.11, 0.111, 0.111, 0.11, 0.11, 0.111, 0.111, 0.112, 0.112, 0.111, 0.111, 0.111, 0.11, 0.11, 0.11, 0.111, 0.111, 0.111, 0.111, 0.111, 0.111, 0.111] }
+        { label: "air", color: C.air, dash: true, vals: [0.007, 0.012, 0.016, 0.019, 0.022, 0.025, 0.027, 0.029, 0.031, 0.033, 0.035, 0.036, 0.038, 0.04, 0.042, 0.043, 0.045, 0.046, 0.047, 0.048, 0.049, 0.05, 0.051, 0.052, 0.053, 0.055, 0.056, 0.057, 0.058, 0.059, 0.06, 0.061, 0.063, 0.063, 0.064, 0.064, 0.065, 0.066, 0.067, 0.068, 0.069, 0.069, 0.069, 0.07, 0.07, 0.071, 0.072, 0.073, 0.074, 0.075, 0.076, 0.076, 0.077, 0.078, 0.078, 0.079, 0.08, 0.08, 0.081, 0.081, 0.082, 0.082, 0.082, 0.082, 0.083, 0.084, 0.084, 0.085, 0.086, 0.087, 0.087, 0.087, 0.088, 0.088, 0.089, 0.088, 0.089, 0.089, 0.089, 0.09, 0.09, 0.091, 0.092, 0.093, 0.092, 0.093, 0.092, 0.092, 0.093, 0.093, 0.094, 0.094, 0.094, 0.095, 0.095, 0.096, 0.097, 0.097, 0.098, 0.098, 0.098, 0.098, 0.098, 0.098, 0.099, 0.099, 0.099, 0.099, 0.099, 0.099, 0.099, 0.099, 0.1, 0.101, 0.101, 0.102, 0.103, 0.103, 0.103, 0.103, 0.103, 0.104, 0.104, 0.105, 0.105, 0.104, 0.104, 0.104, 0.104, 0.103, 0.104, 0.104, 0.105, 0.106, 0.106, 0.106, 0.106, 0.106, 0.106, 0.106, 0.106, 0.106, 0.107, 0.107, 0.107, 0.107, 0.107, 0.106, 0.106, 0.106, 0.105, 0.106, 0.107, 0.107, 0.107, 0.107, 0.107, 0.108, 0.108, 0.108, 0.108, 0.108, 0.108, 0.108, 0.108, 0.108, 0.107, 0.108, 0.108, 0.109, 0.109, 0.11, 0.11, 0.11, 0.109, 0.109, 0.11, 0.11, 0.11, 0.11, 0.109, 0.109, 0.109, 0.109, 0.109, 0.109, 0.11, 0.11, 0.11, 0.11, 0.111, 0.111, 0.112, 0.112, 0.112, 0.112, 0.112, 0.112, 0.112, 0.112, 0.112, 0.111, 0.111, 0.11, 0.11, 0.111, 0.11, 0.11, 0.11, 0.11, 0.111, 0.111, 0.111, 0.112, 0.112, 0.112, 0.112, 0.111, 0.111, 0.111, 0.111, 0.111, 0.111, 0.111, 0.11, 0.11, 0.11, 0.111, 0.111, 0.11, 0.11, 0.111, 0.111, 0.112, 0.112, 0.111, 0.111, 0.111, 0.11, 0.11, 0.11, 0.111, 0.111, 0.111, 0.111, 0.111, 0.111, 0.111] }
       ]
     });
 
@@ -1038,7 +1063,7 @@
           s += t(X(k), 12, k === 0 ? "0" : String(k), { size: 12, color: C.soft, plain: true });
         });
         cfg.rows.forEach(function (r, i) {
-          var cy = top + i * rh + rh / 2, col = r[0] === "air" ? C.L : C.other, a = X(r[1]), b = X(r[2]);
+          var cy = top + i * rh + rh / 2, col = r[0] === "air" ? C.air : C.other, a = X(r[1]), b = X(r[2]);
           s += '<g class="row" data-read="' + esc(r[0] + ": " + r[1].toFixed(4) + " with six updates, " + r[2].toFixed(4) + " with (L, H)") + '"><rect class="hit" x="0" y="' + (cy - rh / 2) + '" width="' + W + '" height="' + rh + '" rx="3"/>';
           s += t(x0 - 6, cy + 4.5, r[0], { size: fs, anchor: "end", weight: r[0] === "air" ? 600 : null, plain: true });
           s += '<line x1="' + x0 + '" y1="' + cy + '" x2="' + x1 + '" y2="' + cy + '" stroke="#f3f1ec"/>';
@@ -1062,120 +1087,9 @@
     pairplot("fig-sched", { max: 0.076, ticks: [0, 0.02, 0.04, 0.06], rows: [
       ["air", 0.0517, 0.0353], ["sym", 0.0699, 0.0411], ["hrm_half", 0.0396, 0.0329], ["hrm", 0.0542, 0.0349], ["air, one-step", 0.0709, 0.0459]] });
 
-    // ---------- our pipeline: frame -> tokenizer -> x_t -> AIR step -> predicted tokens -> decoder -> frame ----------
-    var IMG = "../../assets/img/posts/airwm/";
-    function darr(x1, y1, x2, y2, col) {
-      return arr(x1, y1, x2, y2, col).replace('stroke-width="2"', 'stroke-width="1.6" stroke-dasharray="4 3"');
-    }
-    function tokens(x, y, fill, stroke) {
-      var o = "";
-      for (var r = 0; r < 4; r++) for (var c = 0; c < 4; c++)
-        o += '<rect x="' + (x + c * 10) + '" y="' + (y + r * 10) + '" width="8" height="8" rx="1.5" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1"/>';
-      return o;
-    }
-    function pipeline(id) {
-      var el = document.getElementById(id), G = "#3fa56f", GR = "#8b8983", GT = "#23704a", ui = null, time = 0;
-      // one pass: [path, color, what lights up when the dot arrives]
-      function paint() {
-        var LEG = 0.62, k = Math.floor(time / LEG), u = K.ease((time / LEG - k) / 0.85), n = ui.legs.length;
-        ui.legs.forEach(function (g, i) {
-          if (i === k) {
-            var q = g.path.getPointAtLength(u * g.len);
-            K.set(ui.dot, { cx: q.x, cy: q.y, fill: g.color, opacity: 1 });
-          }
-          if (g.glow) g.glow.setAttribute("opacity", k === i + 1 ? 0.3 * (1 - (time / LEG - k)) + 0.05 : 0);
-        });
-        if (k >= n) ui.dot.setAttribute("opacity", 0);
-        // the states are handed on while the prediction leaves the step
-        var c = K.clip((time - 4 * LEG) / (1.6 * LEG), 0, 1), p = ui.carry.getPointAtLength(K.ease(c) * ui.carry.getTotalLength());
-        K.set(ui.carryDot, { cx: p.x, cy: p.y, opacity: c > 0 && c < 1 ? 1 : 0 });
-        ui.pred.setAttribute("opacity", K.lerp(0.25, 1, K.clip((time - n * LEG) / 0.4, 0, 1)));
-        if (time > n * LEG + 2) time = 0;
-      }
-      function draw() {
-        var W = Math.max(300, el.clientWidth), two = W < 600, s = "";
-        var wF = two ? 56 : 64, wA = two ? 130 : 150, wD = two ? 58 : 66, wT = two ? 112 : 124;
-        var wd = [wF, wT, 62, wA, 38, wD, wF], xs = [], cy = [], H;
-        if (!two) {
-          var gap = (W - 8 - wd.reduce(function (a, b) { return a + b; }, 0)) / 6, x = 4;
-          wd.forEach(function (w) { xs.push(x); cy.push(88); x += w + gap; }); H = 162;
-        } else {
-          var gA = 24, xA = (W - (wd[0] + wd[1] + wd[2] + 2 * gA)) / 2;
-          [0, 1, 2].forEach(function (i) { xs.push(xA); cy.push(44); xA += wd[i] + gA; });
-          var gB = Math.max(8, (W - 8 - (wd[3] + wd[4] + wd[5] + wd[6])) / 3), xB = 4;
-          [3, 4, 5, 6].forEach(function (i) { xs.push(xB); cy.push(212); xB += wd[i] + gB; }); H = 300;
-        }
-        var mid = function (i) { return xs[i] + wd[i] / 2; };
-        // 1 frame
-        s += '<image href="' + IMG + 'pipe_frame.jpg" x="' + xs[0] + '" y="' + (cy[0] - wF / 2) + '" width="' + wF + '" height="' + wF + '"/>';
-        s += t(mid(0), cy[0] + wF / 2 + 15, "frame t", { size: 12, color: C.soft, plain: true });
-        s += arr(xs[0] + wF + 3, cy[0], xs[1] - 3, cy[1], GR);
-        // 2 tokenizer
-        s += '<rect x="' + xs[1] + '" y="' + (cy[1] - 23) + '" width="' + wT + '" height="46" rx="7" fill="#eeece7" stroke="#b5b1aa" stroke-width="1.4"/>';
-        s += t(mid(1), cy[1] - 1, "Tokenizer", { size: 13, weight: 600, plain: true }) + t(mid(1), cy[1] + 14, "pretrained, frozen", { size: 11, color: C.soft, plain: true });
-        s += arr(xs[1] + wT + 3, cy[1], xs[2] - 3, cy[2], GR);
-        // 3 x_t: 16 latent tokens + action + task
-        s += tokens(xs[2], cy[2] - 19, "#dcf0e4", G);
-        s += '<rect x="' + (xs[2] + 46) + '" y="' + (cy[2] - 15) + '" width="12" height="12" rx="2" fill="' + G + '"/><rect x="' + (xs[2] + 46) + '" y="' + (cy[2] + 3) + '" width="12" height="12" rx="2" fill="#8ccfa9"/>';
-        s += t(mid(2), cy[2] + 36, "x_t", { size: 13, color: GT }) + t(mid(2), cy[2] + 50, "16 latent tokens", { size: 11, color: C.soft, plain: true }) +
-             t(mid(2), cy[2] + 63, "+ action, task", { size: 11, color: C.soft, plain: true });
-        // 4 AIR step with the two states
-        var ax = xs[3], ay = cy[3], zw = two ? 44 : 50, zLx = ax + 12, zHx = ax + wA - 12 - zw;
-        s += '<rect x="' + ax + '" y="' + (ay - 36) + '" width="' + wA + '" height="72" rx="9" fill="#faf9f6" stroke="#c9c6bf" stroke-width="1.4"/>';
-        s += t(two ? ax + wA - 12 - (two ? 44 : 50) / 2 : ax + wA / 2, ay - 21, two ? "one step" : "one time step", { size: 11, color: C.soft, plain: true });
-        s += box(zLx, ay - 11, zw, 34, C.Lf, null, ' stroke="' + C.L + '" stroke-width="1.6"') + box(zHx, ay - 11, zw, 34, C.Hf, null, ' stroke="' + C.H + '" stroke-width="1.6"');
-        s += t(zLx + zw / 2, ay + 11, "z_L", { size: 15 }) + t(zHx + zw / 2, ay + 11, "z_H", { size: 15 });
-        s += arr(zLx + zw + 1, ay, zHx - 1, ay, C.L) + arr(zHx - 1, ay + 13, zLx + zw + 1, ay + 13, "#b5b1aa");
-        // x_t enters z_L only
-        if (!two) s += arr(xs[2] + 62, cy[2], zLx - 1, ay + 6, G);
-        else {
-          var px = mid(2), py = cy[2] + 70, qx = zLx + zw / 2;
-          s += '<path d="M' + px + "," + py + " L" + px + "," + (py + 34) + " L" + qx + "," + (py + 34) + '" fill="none" stroke="' + G + '" stroke-width="2"/>' + arr(qx, py + 34, qx, ay - 12, G);
-        }
-        // states carried to the next step
-        var sg = two ? 1 : -1, lx1 = ax + wA - 26, lx2 = ax + 26, ly = ay + sg * 37;   // above the box on one row, below it on two
-        s += '<path class="carry" d="M' + lx1 + "," + ly + " C" + lx1 + "," + (ly + sg * 26) + " " + lx2 + "," + (ly + sg * 26) + " " + lx2 + "," + (ly + sg * 6) + '" fill="none" stroke="' + GR + '" stroke-width="1.6"/>';
-        s += '<polygon points="' + lx2 + "," + ly + " " + (lx2 - 4) + "," + (ly + sg * 7) + " " + (lx2 + 4) + "," + (ly + sg * 7) + '" fill="' + GR + '"/>';
-        s += t(two ? Math.max(ax + wA / 2, 78) : ax + wA / 2, two ? ly + 38 : ly - 26, "states carried to step t+1", { size: 11, color: C.soft, plain: true });
-        // 5 predicted tokens
-        s += arr(zHx + zw + 1, ay + 6, xs[4] - 3, cy[4], C.H);
-        s += tokens(xs[4], cy[4] - 19, C.Hf, C.H);
-        s += t(mid(4), cy[4] + 36, "ẑ_{t+1}", { size: 13, color: "#b0473d" }) + t(mid(4), cy[4] + 50, "predicted", { size: 11, color: C.soft, plain: true }) + t(mid(4), cy[4] + 63, "tokens", { size: 11, color: C.soft, plain: true });
-        // 6 decoder, 7 predicted frame
-        s += darr(xs[4] + 41, cy[4], xs[5] - 3, cy[5], GR);
-        s += '<rect x="' + xs[5] + '" y="' + (cy[5] - 18) + '" width="' + wD + '" height="36" rx="7" fill="none" stroke="#b5b1aa" stroke-width="1.4" stroke-dasharray="4 3"/>';
-        s += t(mid(5), cy[5] + 4, "decoder", { size: 12, plain: true }) + t(mid(5), cy[5] + 34, "only to view", { size: 11, color: C.soft, plain: true });
-        s += darr(xs[5] + wD + 3, cy[5], xs[6] - 3, cy[6], GR);
-        s += '<image class="pred" href="' + IMG + 'pipe_pred.jpg" x="' + xs[6] + '" y="' + (cy[6] - wF / 2) + '" width="' + wF + '" height="' + wF + '"/>';
-        s += t(mid(6), cy[6] + wF / 2 + 15, "frame t+1", { size: 12, color: C.soft, plain: true });
-        el.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="A frame goes through a frozen tokenizer into 16 latent tokens, which with the action and a task token form the input. The input enters the z L state only; z L and z H update each other, the next frame\'s tokens are read from z H, and both states are carried to the next step. A decoder turns predicted tokens into a frame for viewing." ' + NS + ">" + s + "</svg>";
-        // the way of the dot, over the arrows drawn above
-        var svg = el.firstChild, pt = function () { return "M" + Array.prototype.slice.call(arguments).map(function (q) { return q[0] + " " + q[1]; }).join("L"); };
-        var glow = function (x) { return K.s("rect", { x: x, y: ay - 11, width: zw, height: 34, rx: 7, fill: x === zLx ? C.L : C.H, opacity: 0 }, svg); };
-        var gL = glow(zLx), gH = glow(zHx);
-        var legs = [
-          [pt([xs[0] + wF + 3, cy[0]], [xs[1], cy[1]]), GR], [pt([xs[1] + wT + 3, cy[1]], [xs[2], cy[2]]), GR],
-          [two ? pt([mid(2), cy[2] + 70], [mid(2), cy[2] + 104], [zLx + zw / 2, cy[2] + 104], [zLx + zw / 2, ay - 12]) : pt([xs[2] + 62, cy[2]], [zLx, ay + 6]), G, gL],
-          [pt([zLx + zw, ay], [zHx, ay]), C.L, gH], [pt([zHx + zw, ay + 6], [xs[4], cy[4]]), C.H],
-          [pt([xs[4] + 41, cy[4]], [xs[5], cy[5]]), GR], [pt([xs[5] + wD + 3, cy[5]], [xs[6], cy[6]]), GR]
-        ].map(function (l) {
-          var path = K.s("path", { d: l[0], fill: "none" }, svg);
-          return { path: path, len: path.getTotalLength(), color: l[1], glow: l[2] };
-        });
-        ui = { legs: legs, dot: K.s("circle", { r: 4.5, opacity: 0 }, svg), carryDot: K.s("circle", { r: 4, fill: GR, opacity: 0 }, svg),
-               carry: svg.querySelector(".carry"), pred: svg.querySelector(".pred") };
-        if (!K.reduced) paint();
-      }
-      draw();
-      K.player(el, controlsFor(el), function (dt) { time += dt; paint(); });
-      var w = el.clientWidth;
-      new ResizeObserver(function () { if (el.clientWidth !== w) { w = el.clientWidth; draw(); } }).observe(el);
-    }
-    pipeline("fig-pipe");
-
     // ---------- a window unrolled in time: how the model imagines, and where the gradient is cut ----------
     function timeline(id, cfg) {
-      var el = document.getElementById(id), G = "#3fa56f", GR = "#8b8983", O = "#c2570c", ui = null, at = 0, time = 0;
+      var el = document.getElementById(id), G = "#d98a1f", GR = "#8b8983", O = "#6b4fa0", ui = null, at = 0, time = 0;
       var controls = controlsFor(el), box = K.h("div", "", el), read = K.h("div", "fig-read", K.h("div", "fig", el));
       // imagining: a marker walks along the columns; the text says what the step receives
       function walk() {
@@ -1223,10 +1137,10 @@
             var X0 = cx[i], real = cfg.grad || c <= cfg.ctx, last = i === n - 1;
             // the frame slot, the action, and the arrow into the L side of the step
             var sl = ' x="' + (X0 - 22) + '" y="' + (yb - 30) + '" width="14" height="14" rx="2.5" ';
-            s += real ? "<rect" + sl + 'fill="#dcf0e4" stroke="' + G + '" stroke-width="1.4"/>'
+            s += real ? "<rect" + sl + 'fill="#fdeed6" stroke="' + G + '" stroke-width="1.4"/>'
               : row.mode === "fed" ? "<rect" + sl + 'fill="' + C.Hf + '" stroke="' + C.H + '" stroke-width="1.4" stroke-dasharray="3 2"/>'
               : "<rect" + sl + 'fill="none" stroke="#b5b1aa" stroke-width="1.2" stroke-dasharray="3 2"/>';
-            s += '<text x="' + (X0 - 3) + '" y="' + (yb - 19) + '" font-size="11.5" font-style="italic" fill="#23704a">a</text>';
+            s += '<text x="' + (X0 - 3) + '" y="' + (yb - 19) + '" font-size="11.5" font-style="italic" fill="#8f5a0c">a</text>';
             s += arr(X0 - 11, yb - 13, X0 - 11, yb - 1, G);
             // the step: z_L and z_H
             s += '<rect x="' + (X0 - 23) + '" y="' + yb + '" width="46" height="30" rx="6" fill="#faf9f6" stroke="#c9c6bf" stroke-width="1.3"/>';
